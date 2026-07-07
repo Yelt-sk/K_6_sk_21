@@ -1,0 +1,7 @@
+__pycache__/
+.claude/settings.local.json
+*.pyc
+.env
+out/
+data/answer_keys/*.json
+eval/dataset/

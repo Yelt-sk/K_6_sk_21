@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ассистент преподавателя математики</title>
+<script>
+window.MathJax = {tex: {inlineMath: [['\\(', '\\)']]}, options: {enableMenu: false}};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+  :root {
+    --accent: #2456d6; --accent-soft: #eaf0ff; --ok: #1a8f4c; --bad: #c92f2f;
+    --warn: #b8860b; --ink: #1c2330; --muted: #66707f; --line: #e3e7ee;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink);
+    background: #f6f8fb; min-height: 100vh;
+  }
+  header {
+    background: #fff; border-bottom: 1px solid var(--line); padding: 18px 28px;
+  }
+  header h1 { margin: 0; font-size: 20px; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  main { max-width: 880px; margin: 24px auto; padding: 0 16px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+  .tabs button {
+    flex: 1; padding: 12px; font-size: 15px; border: 1px solid var(--line);
+    background: #fff; border-radius: 10px; cursor: pointer; color: var(--muted);
+  }
+  .tabs button.active {
+    background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600;
+  }
+  .card {
+    background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    padding: 22px; margin-bottom: 16px;
+  }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  select, input[type=number], input[type=text], textarea {
+    width: 100%; padding: 9px 10px; font-size: 14px; border: 1px solid var(--line);
+    border-radius: 8px; font-family: inherit;
+  }
+  textarea { min-height: 96px; resize: vertical; }
+  .row { display: flex; gap: 14px; } .row > div { flex: 1; }
+  .btn {
+    margin-top: 16px; padding: 12px 22px; font-size: 15px; font-weight: 600;
+    background: var(--accent); color: #fff; border: 0; border-radius: 9px; cursor: pointer;
+  }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .drop {
+    margin-top: 6px; border: 2px dashed var(--line); border-radius: 10px; padding: 26px;
+    text-align: center; color: var(--muted); cursor: pointer; transition: .15s;
+  }
+  .drop.over, .drop:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .drop img { max-height: 140px; max-width: 100%; border-radius: 6px; }
+  .hidden { display: none; }
+  .task {
+    border: 1px solid var(--line); border-left: 4px solid var(--muted);
+    border-radius: 8px; padding: 10px 14px; margin: 8px 0; font-size: 14px;
+  }
+  .task.correct { border-left-color: var(--ok); }
+  .task.incorrect { border-left-color: var(--bad); }
+  .task.unreadable { border-left-color: var(--warn); }
+  .task .head { font-weight: 600; }
+  .task .detail { color: var(--muted); margin-top: 4px; }
+  .score { font-size: 17px; font-weight: 700; margin: 10px 0; }
+  .pill {
+    display: inline-block; font-size: 12px; background: var(--accent-soft);
+    color: var(--accent); border-radius: 20px; padding: 3px 10px; margin-left: 8px;
+  }
+  .links a {
+    display: inline-block; margin: 10px 12px 0 0; color: var(--accent); font-weight: 600;
+  }
+  .error { color: var(--bad); margin-top: 12px; white-space: pre-wrap; }
+  .muted { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎓 Ассистент преподавателя математики</h1>
+  <p>Проверка рукописных работ и генерация контрольных · РУДН × Школа 21</p>
+</header>
+<main>
+  <div class="tabs">
+    <button id="tab-check" class="active" onclick="showTab('check')">📷 Проверить работу</button>
+    <button id="tab-gen" onclick="showTab('gen')">📝 Создать контрольную</button>
+  </div>
+
+  <!-- ============================ проверка ============================ -->
+  <section id="pane-check" class="card">
+    <div class="drop" id="drop" onclick="document.getElementById('photo').click()">
+      <span id="drop-hint">Перетащите фото/скан работы сюда или нажмите, чтобы выбрать файл</span>
+    </div>
+    <input type="file" id="photo" accept="image/*" class="hidden">
+
+    <label>Ключ ответов — по строке на задание («1) x^2/2 + C» или просто ответ)</label>
+    <textarea id="key-text" placeholder="1) \frac{x^3}{3} + C&#10;2) 42&#10;3) x = 5"></textarea>
+    <div class="row">
+      <div>
+        <label>…или ID сгенерированной контрольной</label>
+        <input type="text" id="key-id" placeholder="например, 1f3a9c2b">
+      </div>
+      <div>
+        <label>Вариант</label>
+        <input type="number" id="key-variant" value="1" min="1">
+      </div>
+    </div>
+    <button class="btn" id="check-btn" onclick="runCheck()">Проверить</button>
+    <div id="check-error" class="error"></div>
+    <div id="check-result"></div>
+  </section>
+
+  <!-- ============================ генерация =========================== -->
+  <section id="pane-gen" class="card hidden">
+    <div class="row">
+      <div><label>Тема</label><select id="g-topic"></select></div>
+      <div><label>Сложность</label><select id="g-diff"></select></div>
+    </div>
+    <div class="row">
+      <div><label>Вариантов</label><input type="number" id="g-variants" value="4" min="1" max="30"></div>
+      <div><label>Заданий в варианте</label><input type="number" id="g-problems" value="5" min="1" max="10"></div>
+    </div>
+    <label>Название (шапка PDF)</label>
+    <input type="text" id="g-title" value="Контрольная работа">
+    <button class="btn" id="gen-btn" onclick="runGenerate()">Сгенерировать PDF</button>
+    <div id="gen-error" class="error"></div>
+    <div id="gen-result"></div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let photoFile = null;
+
+function showTab(name) {
+  for (const t of ['check', 'gen']) {
+    $('pane-' + t).classList.toggle('hidden', t !== name);
+    $('tab-' + t).classList.toggle('active', t === name);
+  }
+}
+
+// -------- фото: выбор и drag&drop --------
+$('photo').onchange = e => setPhoto(e.target.files[0]);
+const drop = $('drop');
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => {
+  e.preventDefault(); drop.classList.remove('over');
+  if (e.dataTransfer.files[0]) setPhoto(e.dataTransfer.files[0]);
+};
+function setPhoto(f) {
+  if (!f) return;
+  photoFile = f;
+  const url = URL.createObjectURL(f);
+  drop.innerHTML = `<img src="${url}" alt=""><div class="muted">${f.name} — нажмите, чтобы заменить</div>`;
+}
+
+// -------- справочники --------
+fetch('/api/topics').then(r => r.json()).then(d => {
+  $('g-topic').innerHTML = d.topics.map(t => `<option value="${t.key}">${t.name}</option>`).join('');
+  $('g-diff').innerHTML = d.difficulties.map(x => `<option value="${x.level}" ${x.level===2?'selected':''}>${x.name}</option>`).join('');
+});
+
+// -------- проверка --------
+async function runCheck() {
+  $('check-error').textContent = ''; $('check-result').innerHTML = '';
+  if (!photoFile) { $('check-error').textContent = 'Загрузите фото работы.'; return; }
+  const fd = new FormData();
+  fd.append('photo', photoFile);
+  fd.append('key_text', $('key-text').value);
+  fd.append('key_id', $('key-id').value);
+  fd.append('variant', $('key-variant').value);
+  const btn = $('check-btn');
+  btn.disabled = true; btn.textContent = 'Распознаю… (10–40 сек)';
+  try {
+    const r = await fetch('/api/check', { method: 'POST', body: fd });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || r.statusText);
+    renderReport(data);
+  } catch (e) {
+    $('check-error').textContent = 'Ошибка: ' + e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Проверить';
+  }
+}
+
+const V = {
+  correct:    { icon: '✅', text: 'верно' },
+  incorrect:  { icon: '❌', text: 'неверно' },
+  unreadable: { icon: '⚠️', text: 'неразборчиво — проверьте вручную' },
+  missing:    { icon: '➖', text: 'нет решения' },
+};
+const esc = s => (s || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tex = s => s ? `\\(${s.replace(/\\\\/g, '\\')}\\)` : '';
+
+function renderReport(d) {
+  let html = `<div class="score">Итог: ${d.score} / ${d.max_score} баллов` +
+             `<span class="pill">${esc(d.backend)}</span></div>`;
+  if (d.needs_review) html += `<div class="muted">⚠️ Есть неразборчивые задания — нужна ручная проверка.</div>`;
+  for (const r of d.results) {
+    const v = V[r.verdict] || V.missing;
+    html += `<div class="task ${r.verdict}">
+      <div class="head">${v.icon} Задание ${r.num} — ${v.text} (${r.points}/${r.max_points})</div>`;
+    if (r.student_answer) html += `<div class="detail">распознано: ${tex(esc(r.student_answer))}</div>`;
+    if (r.verdict === 'incorrect' && r.key_answer)
+      html += `<div class="detail">правильный ответ: ${tex(esc(r.key_answer))}</div>`;
+    if (r.steps && r.steps.length)
+      html += `<div class="detail">ход решения: ${r.steps.map(s => tex(esc(s))).join(' → ')}</div>`;
+    if (r.comment) html += `<div class="detail">💬 ${esc(r.comment)}</div>`;
+    html += `</div>`;
+  }
+  $('check-result').innerHTML = html;
+  if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([$('check-result')]);
+}
+
+// -------- генерация --------
+async function runGenerate() {
+  $('gen-error').textContent = ''; $('gen-result').innerHTML = '';
+  const btn = $('gen-btn');
+  btn.disabled = true; btn.textContent = 'Генерирую…';
+  try {
+    const r = await fetch('/api/generate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        topic: $('g-topic').value,
+        difficulty: +$('g-diff').value,
+        n_variants: +$('g-variants').value,
+        n_problems: +$('g-problems').value,
+        title: $('g-title').value,
+      }),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || r.statusText);
+    $('gen-result').innerHTML = `
+      <div class="links">
+        <a href="${data.variants_pdf}" download>⬇️ Варианты (PDF)</a>
+        <a href="${data.answers_pdf}" download>⬇️ Ответы для преподавателя (PDF)</a>
+      </div>
+      <div class="muted" style="margin-top:8px">
+        ID контрольной: <b>${data.key_id}</b> — укажите его на вкладке «Проверить работу»,
+        чтобы сверять работы по этой КР без ручного ввода ключа.
+      </div>`;
+  } catch (e) {
+    $('gen-error').textContent = 'Ошибка: ' + e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Сгенерировать PDF';
+  }
+}
+</script>
+</body>
+</html>

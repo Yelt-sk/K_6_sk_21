@@ -2,6 +2,7 @@
 
 Порядок: Gemini free tier -> OpenRouter free -> локальный Ollama.
 Первый успешный ответ побеждает; rate-limit/ошибка -> следующий бэкенд.
+Работа может состоять из нескольких страниц — все фото уходят одним запросом.
 Ключи и модели задаются в .env (см. .env.example), всё — бесплатные тарифы.
 """
 
@@ -15,11 +16,13 @@ import re
 
 import httpx
 
-from .prompts import RECOGNITION_PROMPT
+from .prompts import RECOGNITION_PROMPT, SYSTEM_PROMPT
 
 log = logging.getLogger(__name__)
 
-_TIMEOUT = httpx.Timeout(120.0, connect=15.0)
+_TIMEOUT = httpx.Timeout(180.0, connect=15.0)
+
+_OPERATIONS = {"integral", "derivative", "limit", "equation", "evaluate", "other"}
 
 
 class RecognitionError(Exception):
@@ -44,18 +47,30 @@ def _extract_json(text: str) -> dict:
     return json.loads(payload)
 
 
+def _clean_latex(s) -> str:
+    return str(s or "").strip().strip("$").strip()
+
+
 def _normalize_tasks(payload: dict) -> list[dict]:
     tasks = payload.get("tasks")
     if not isinstance(tasks, list) or not tasks:
         raise RecognitionError("Модель вернула JSON без списка tasks")
     out = []
     for i, t in enumerate(tasks, 1):
+        try:
+            conf = float(t.get("confidence", 1.0))
+        except (TypeError, ValueError):
+            conf = 1.0
+        op = str(t.get("operation", "other") or "other").strip().lower()
         out.append({
             "num": int(t.get("num", i)),
-            "answer_latex": str(t.get("answer_latex", "") or "").strip().strip("$").strip(),
-            "steps_latex": [str(s).strip().strip("$").strip()
-                            for s in t.get("steps_latex", []) if s],
+            "problem_latex": _clean_latex(t.get("problem_latex")),
+            "operation": op if op in _OPERATIONS else "other",
+            "answer_latex": _clean_latex(t.get("answer_latex")),
+            "model_answer_latex": _clean_latex(t.get("model_answer_latex")),
+            "steps_latex": [_clean_latex(s) for s in t.get("steps_latex", []) if s],
             "illegible": bool(t.get("illegible", False)),
+            "confidence": max(0.0, min(1.0, conf)),
             "comment": str(t.get("comment", "") or ""),
         })
     return out
@@ -63,15 +78,16 @@ def _normalize_tasks(payload: dict) -> list[dict]:
 
 # ------------------------------------------------------------------- бэкенды
 
-def _gemini(image_b64: str, mime: str) -> list[dict]:
+def _gemini(images_b64: list[str], mime: str) -> list[dict]:
     key = os.environ["GEMINI_API_KEY"]
     model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    parts = [{"text": RECOGNITION_PROMPT}]
+    parts += [{"inline_data": {"mime_type": mime, "data": b64}}
+              for b64 in images_b64]
     body = {
-        "contents": [{"parts": [
-            {"text": RECOGNITION_PROMPT},
-            {"inline_data": {"mime_type": mime, "data": image_b64}},
-        ]}],
+        "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": [{"parts": parts}],
         "generationConfig": {"response_mime_type": "application/json",
                              "temperature": 0.1},
     }
@@ -81,20 +97,23 @@ def _gemini(image_b64: str, mime: str) -> list[dict]:
     return _normalize_tasks(_extract_json(text))
 
 
-def _openrouter(image_b64: str, mime: str) -> list[dict]:
+def _openrouter(images_b64: list[str], mime: str) -> list[dict]:
     key = os.environ["OPENROUTER_API_KEY"]
     model = os.getenv("OPENROUTER_MODEL", "qwen/qwen2.5-vl-72b-instruct:free")
+    content = [{"type": "text", "text": RECOGNITION_PROMPT}]
+    content += [{"type": "image_url",
+                 "image_url": {"url": f"data:{mime};base64,{b64}"}}
+                for b64 in images_b64]
     r = httpx.post(
         "https://openrouter.ai/api/v1/chat/completions",
         headers={"Authorization": f"Bearer {key}"},
         json={
             "model": model,
             "temperature": 0.1,
-            "messages": [{"role": "user", "content": [
-                {"type": "text", "text": RECOGNITION_PROMPT},
-                {"type": "image_url",
-                 "image_url": {"url": f"data:{mime};base64,{image_b64}"}},
-            ]}],
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": content},
+            ],
         },
         timeout=_TIMEOUT,
     )
@@ -103,9 +122,9 @@ def _openrouter(image_b64: str, mime: str) -> list[dict]:
     return _normalize_tasks(_extract_json(text))
 
 
-def _ollama(image_b64: str, mime: str) -> list[dict]:
+def _ollama(images_b64: list[str], mime: str) -> list[dict]:
     base = os.getenv("OLLAMA_URL", "http://localhost:11434")
-    model = os.getenv("OLLAMA_MODEL", "qwen2.5vl:7b")
+    model = os.getenv("OLLAMA_MODEL", "qwen2.5vl:3b")
     r = httpx.post(
         f"{base}/api/chat",
         json={
@@ -113,10 +132,13 @@ def _ollama(image_b64: str, mime: str) -> list[dict]:
             "stream": False,
             "format": "json",
             "options": {"temperature": 0.1},
-            "messages": [{"role": "user", "content": RECOGNITION_PROMPT,
-                          "images": [image_b64]}],
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": RECOGNITION_PROMPT,
+                 "images": images_b64},
+            ],
         },
-        timeout=httpx.Timeout(600.0, connect=10.0),  # CPU-инференс медленный
+        timeout=httpx.Timeout(900.0, connect=10.0),  # CPU-инференс медленный
     )
     r.raise_for_status()
     return _normalize_tasks(_extract_json(r.json()["message"]["content"]))
@@ -134,20 +156,45 @@ def available_backends() -> list[tuple[str, callable]]:
     return chain
 
 
-def recognize_work(image_bytes: bytes, mime: str = "image/jpeg") -> tuple[list[dict], str]:
-    """Фото работы -> (список заданий, имя сработавшего бэкенда)."""
+def _merge_pages(pages: list[list[dict]]) -> list[dict]:
+    """Слияние постраничных результатов: дубли номера — берём увереннее."""
+    merged: dict[int, dict] = {}
+    for tasks in pages:
+        for t in tasks:
+            cur = merged.get(t["num"])
+            if cur is None or t["confidence"] > cur["confidence"]:
+                merged[t["num"]] = t
+    return [merged[n] for n in sorted(merged)]
+
+
+def recognize_work(images: bytes | list[bytes],
+                   mime: str = "image/jpeg") -> tuple[list[dict], str]:
+    """Фото работы (1+ страниц) -> (список заданий, имя сработавшего бэкенда)."""
+    if isinstance(images, (bytes, bytearray)):
+        images = [bytes(images)]
+    if not images:
+        raise RecognitionError("Не передано ни одного изображения")
     chain = available_backends()
     if not chain:
         raise RecognitionError(
             "Нет ни одного бэкенда распознавания. Заполните .env: "
             "GEMINI_API_KEY (бесплатно на aistudio.google.com/apikey), "
             "OPENROUTER_API_KEY или поднимите локальный Ollama.")
-    image_b64 = base64.b64encode(image_bytes).decode()
+
+    images_b64 = [base64.b64encode(img).decode() for img in images]
+    per_page = os.getenv("RECOGNIZE_PER_PAGE", "").strip() == "1"
+
     errors = []
     for name, fn in chain:
         try:
-            tasks = fn(image_b64, mime)
-            log.info("Распознано бэкендом: %s (%d заданий)", name, len(tasks))
+            if per_page and len(images_b64) > 1:
+                # слабые локальные модели путаются в нескольких картинках —
+                # постранично + слияние по номерам заданий
+                tasks = _merge_pages([fn([b64], mime) for b64 in images_b64])
+            else:
+                tasks = fn(images_b64, mime)
+            log.info("Распознано бэкендом: %s (%d стр., %d заданий)",
+                     name, len(images_b64), len(tasks))
             return tasks, name
         except Exception as e:  # rate-limit, сеть, кривой JSON -> следующий
             log.warning("Бэкенд %s не сработал: %s", name, e)

@@ -12,102 +12,216 @@ window.MathJax = {tex: {inlineMath: [['\\(', '\\)']]}, options: {enableMenu: fal
   :root {
     --accent: #2456d6; --accent-soft: #eaf0ff; --ok: #1a8f4c; --bad: #c92f2f;
     --warn: #b8860b; --ink: #1c2330; --muted: #66707f; --line: #e3e7ee;
+    --warn-bg: #fdf6e3; --bad-bg: #fdecec; --ok-bg: #eaf7ef;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink);
-    background: #f6f8fb; min-height: 100vh;
-  }
-  header {
-    background: #fff; border-bottom: 1px solid var(--line); padding: 18px 28px;
-  }
-  header h1 { margin: 0; font-size: 20px; }
-  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
-  main { max-width: 880px; margin: 24px auto; padding: 0 16px; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink);
+         background: #f6f8fb; min-height: 100vh; }
+  header { background: #fff; border-bottom: 1px solid var(--line); padding: 14px 20px;
+           display: flex; align-items: center; gap: 14px; }
+  #burger { font-size: 20px; background: none; border: 1px solid var(--line);
+            border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  #burger:hover { background: var(--accent-soft); }
+  header h1 { margin: 0; font-size: 19px; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  main { max-width: 920px; margin: 24px auto; padding: 0 16px; }
   .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
-  .tabs button {
-    flex: 1; padding: 12px; font-size: 15px; border: 1px solid var(--line);
-    background: #fff; border-radius: 10px; cursor: pointer; color: var(--muted);
-  }
-  .tabs button.active {
-    background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600;
-  }
-  .card {
-    background: #fff; border: 1px solid var(--line); border-radius: 12px;
-    padding: 22px; margin-bottom: 16px;
-  }
+  .tabs > button { flex: 1; padding: 12px; font-size: 15px; border: 1px solid var(--line);
+                   background: #fff; border-radius: 10px; cursor: pointer; color: var(--muted); }
+  .tabs > button.active { background: var(--accent); color: #fff; border-color: var(--accent);
+                          font-weight: 600; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px;
+          padding: 22px; margin-bottom: 16px; }
   label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
   select, input[type=number], input[type=text], textarea {
     width: 100%; padding: 9px 10px; font-size: 14px; border: 1px solid var(--line);
-    border-radius: 8px; font-family: inherit;
-  }
-  textarea { min-height: 96px; resize: vertical; }
+    border-radius: 8px; font-family: inherit; background: #fff; }
+  textarea { min-height: 84px; resize: vertical; }
   .row { display: flex; gap: 14px; } .row > div { flex: 1; }
-  .btn {
-    margin-top: 16px; padding: 12px 22px; font-size: 15px; font-weight: 600;
-    background: var(--accent); color: #fff; border: 0; border-radius: 9px; cursor: pointer;
-  }
+  .btn { margin-top: 16px; padding: 12px 22px; font-size: 15px; font-weight: 600;
+         background: var(--accent); color: #fff; border: 0; border-radius: 9px; cursor: pointer; }
   .btn:disabled { opacity: .55; cursor: wait; }
-  .drop {
-    margin-top: 6px; border: 2px dashed var(--line); border-radius: 10px; padding: 26px;
-    text-align: center; color: var(--muted); cursor: pointer; transition: .15s;
-  }
+  .btn.small { margin: 0; padding: 5px 10px; font-size: 12px; border-radius: 7px; }
+  .btn.ghost { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
+  .btn.ghost.bad { color: var(--bad); border-color: var(--bad); }
+  .drop { margin-top: 6px; border: 2px dashed var(--line); border-radius: 10px; padding: 24px;
+          text-align: center; color: var(--muted); cursor: pointer; transition: .15s; }
   .drop.over, .drop:hover { border-color: var(--accent); background: var(--accent-soft); }
-  .drop img { max-height: 140px; max-width: 100%; border-radius: 6px; }
   .hidden { display: none; }
-  .task {
-    border: 1px solid var(--line); border-left: 4px solid var(--muted);
-    border-radius: 8px; padding: 10px 14px; margin: 8px 0; font-size: 14px;
-  }
+  .muted { color: var(--muted); font-size: 13px; }
+  .error { color: var(--bad); margin-top: 12px; white-space: pre-wrap; }
+
+  /* работы и страницы при загрузке */
+  .workbox { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
+             margin: 10px 0; }
+  .workbox .wb-head { display: flex; gap: 10px; align-items: center; }
+  .workbox .wb-head b { white-space: nowrap; }
+  .workbox .wb-head input { max-width: 260px; }
+  .pages { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .page { width: 92px; text-align: center; font-size: 11px; color: var(--muted); }
+  .page img { width: 92px; height: 118px; object-fit: cover; border: 1px solid var(--line);
+              border-radius: 6px; }
+  .page button { border: 0; background: none; color: var(--accent); cursor: pointer;
+                 font-size: 11px; padding: 2px; }
+  .page button:hover { text-decoration: underline; }
+
+  /* прогресс пакета */
+  .progress-bar { height: 8px; background: var(--line); border-radius: 6px; overflow: hidden;
+                  margin: 10px 0 16px; }
+  .progress-bar > div { height: 100%; background: var(--accent); transition: width .4s; }
+  table.jobs { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.jobs th { text-align: left; color: var(--muted); font-size: 12px; font-weight: 600;
+                  padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  table.jobs td { padding: 8px; border-bottom: 1px solid var(--line); }
+  table.jobs tr.done { cursor: pointer; }
+  table.jobs tr.done:hover { background: var(--accent-soft); }
+
+  /* отчёт */
+  .task { border: 1px solid var(--line); border-left: 4px solid var(--muted);
+          border-radius: 8px; padding: 10px 14px; margin: 8px 0; font-size: 14px;
+          display: flex; gap: 12px; }
+  .task .body { flex: 1; min-width: 0; }
   .task.correct { border-left-color: var(--ok); }
   .task.incorrect { border-left-color: var(--bad); }
-  .task.unreadable { border-left-color: var(--warn); }
-  .task .head { font-weight: 600; }
-  .task .detail { color: var(--muted); margin-top: 4px; }
-  .score { font-size: 17px; font-weight: 700; margin: 10px 0; }
-  .pill {
-    display: inline-block; font-size: 12px; background: var(--accent-soft);
-    color: var(--accent); border-radius: 20px; padding: 3px 10px; margin-left: 8px;
-  }
-  .links a {
-    display: inline-block; margin: 10px 12px 0 0; color: var(--accent); font-weight: 600;
-  }
-  .error { color: var(--bad); margin-top: 12px; white-space: pre-wrap; }
-  .muted { color: var(--muted); font-size: 13px; }
+  .task.uncertain, .task.unreadable { border-left-color: var(--warn); background: var(--warn-bg); }
+  .task .head { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .task .detail { color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
+  .task .risks { color: var(--warn); margin-top: 4px; font-size: 13px; }
+  .task .thumb img { width: 84px; height: 108px; object-fit: cover; cursor: zoom-in;
+                     border: 1px solid var(--line); border-radius: 6px; }
+  .task .tools { margin-top: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .task .tools input[type=number] { width: 64px; padding: 4px 6px; }
+  .edit-ans { border: 0; background: none; cursor: pointer; font-size: 13px; }
+  .score { font-size: 17px; font-weight: 700; margin: 10px 0 4px; display: flex;
+           gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pill { display: inline-block; font-size: 12px; background: var(--accent-soft);
+          color: var(--accent); border-radius: 20px; padding: 3px 10px; }
+  .pill.mode { background: #f3e8ff; color: #7c3aed; }
+  .conf { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 20px;
+          padding: 3px 10px; }
+  .conf.high { background: var(--ok-bg); color: var(--ok); }
+  .conf.mid  { background: var(--warn-bg); color: var(--warn); }
+  .conf.low  { background: var(--bad-bg); color: var(--bad); }
+  .banner { border-radius: 10px; padding: 12px 16px; margin: 12px 0; font-size: 14px; }
+  .banner.mid { background: var(--warn-bg); border: 1px solid #e8d9a0; color: #7a5d00; }
+  .banner.low { background: var(--bad-bg); border: 1px solid #eec3c3; color: #8f1f1f; }
+  .banner.ok  { background: var(--ok-bg); border: 1px solid #bfe3cc; color: #14663a; }
+  .links a { display: inline-block; margin: 10px 12px 0 0; color: var(--accent); font-weight: 600; }
+
+  /* drawer */
+  #overlay { position: fixed; inset: 0; background: rgba(20,25,40,.35); opacity: 0;
+             pointer-events: none; transition: .2s; z-index: 40; }
+  #overlay.open { opacity: 1; pointer-events: auto; }
+  #drawer { position: fixed; top: 0; left: 0; bottom: 0; width: 340px; max-width: 88vw;
+            background: #fff; border-right: 1px solid var(--line); z-index: 50;
+            transform: translateX(-100%); transition: transform .22s ease;
+            display: flex; flex-direction: column; }
+  #drawer.open { transform: translateX(0); }
+  #drawer .dr-head { padding: 14px 18px; border-bottom: 1px solid var(--line);
+                     display: flex; justify-content: space-between; align-items: center; }
+  #drawer .dr-close { border: 0; background: none; font-size: 18px; cursor: pointer;
+                      color: var(--muted); }
+  #drawer .dr-body { overflow-y: auto; padding: 14px 18px; flex: 1; }
+  #drawer h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+               color: var(--muted); margin: 18px 0 8px; }
+  #drawer h3:first-child { margin-top: 0; }
+  .setting { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0; font-size: 14px; }
+  .setting input[type=checkbox] { margin-top: 3px; }
+  .hist-item { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+               margin: 6px 0; cursor: pointer; font-size: 13px; }
+  .hist-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .hist-item .top { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
+  .hist-item .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis;
+                    white-space: nowrap; }
+  .hist-item .when { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .hist-item .del { border: 0; background: none; color: var(--muted); cursor: pointer; }
+  .hist-item .del:hover { color: var(--bad); }
+
+  /* лайтбокс */
+  #lightbox { position: fixed; inset: 0; background: rgba(10,12,20,.85); z-index: 60;
+              display: none; align-items: center; justify-content: center; cursor: zoom-out; }
+  #lightbox.open { display: flex; }
+  #lightbox img { max-width: 92vw; max-height: 92vh; border-radius: 8px; }
 </style>
 </head>
 <body>
+
+<div id="overlay" onclick="toggleDrawer(false)"></div>
+<div id="lightbox" onclick="this.classList.remove('open')"><img id="lightbox-img" alt=""></div>
+
+<aside id="drawer">
+  <div class="dr-head"><b>Меню</b>
+    <button class="dr-close" onclick="toggleDrawer(false)">✕</button></div>
+  <div class="dr-body">
+    <h3>Настройки</h3>
+    <div class="setting">
+      <input type="checkbox" id="set-double">
+      <label for="set-double" style="margin:0">Двойная проверка — работа распознаётся
+        дважды, расхождения помечаются (точнее, но в ~2 раза дольше)</label>
+    </div>
+    <div class="setting">
+      <input type="checkbox" id="set-photos" checked>
+      <label for="set-photos" style="margin:0">Хранить фото работ — нужно для ручной
+        перепроверки; отключите, если фото нельзя сохранять</label>
+    </div>
+    <label>Группа (класс) по умолчанию</label>
+    <input type="text" id="set-group" placeholder="например, 11-А или МТ-201">
+
+    <h3>Проверенные работы</h3>
+    <label>Фильтр по группе</label>
+    <select id="hist-group" onchange="loadHistory()"><option value="">все группы</option></select>
+    <div id="hist-list" class="muted">пока нет проверенных работ</div>
+  </div>
+</aside>
+
 <header>
-  <h1>🎓 Ассистент преподавателя математики</h1>
-  <p>Проверка рукописных работ и генерация контрольных · РУДН × Школа 21</p>
+  <button id="burger" onclick="toggleDrawer(true)" title="Меню">☰</button>
+  <div>
+    <h1>🎓 Ассистент преподавателя математики</h1>
+    <p>Проверка рукописных работ и генерация контрольных · РУДН × Школа 21</p>
+  </div>
 </header>
 <main>
   <div class="tabs">
-    <button id="tab-check" class="active" onclick="showTab('check')">📷 Проверить работу</button>
+    <button id="tab-check" class="active" onclick="showTab('check')">📷 Проверить работы</button>
     <button id="tab-gen" onclick="showTab('gen')">📝 Создать контрольную</button>
   </div>
 
   <!-- ============================ проверка ============================ -->
   <section id="pane-check" class="card">
     <div class="drop" id="drop" onclick="document.getElementById('photo').click()">
-      <span id="drop-hint">Перетащите фото/скан работы сюда или нажмите, чтобы выбрать файл</span>
+      Перетащите фото работ — можно несколько страниц и несколько работ сразу
     </div>
-    <input type="file" id="photo" accept="image/*" class="hidden">
+    <input type="file" id="photo" accept="image/*" multiple class="hidden">
+    <div id="works-list"></div>
 
-    <label>Ключ ответов — по строке на задание («1) x^2/2 + C» или просто ответ)</label>
-    <textarea id="key-text" placeholder="1) \frac{x^3}{3} + C&#10;2) 42&#10;3) x = 5"></textarea>
     <div class="row">
-      <div>
-        <label>…или ID сгенерированной контрольной</label>
-        <input type="text" id="key-id" placeholder="например, 1f3a9c2b">
-      </div>
-      <div>
-        <label>Вариант</label>
-        <input type="number" id="key-variant" value="1" min="1">
-      </div>
+      <div><label>Группа (класс)</label>
+        <input type="text" id="check-group" placeholder="11-А"></div>
+      <div><label>&nbsp;</label>
+        <div class="muted" style="padding-top:9px" id="mode-hint"></div></div>
     </div>
-    <button class="btn" id="check-btn" onclick="runCheck()">Проверить</button>
+
+    <label>Ключ ответов — по строке на задание. <b>Необязательно:</b> оставьте пустым —
+      система сама определит задачи и проверит решения</label>
+    <textarea id="key-text" placeholder="1) \frac{x^3}{3} + C&#10;2) 42&#10;(или пусто — проверка без ключа)"></textarea>
+    <div class="row">
+      <div><label>…или ID сгенерированной контрольной</label>
+        <input type="text" id="key-id" placeholder="например, 1f3a9c2b"></div>
+      <div><label>Вариант</label>
+        <input type="number" id="key-variant" value="1" min="1"></div>
+    </div>
+    <button class="btn" id="check-btn" onclick="submitJob()">Проверить</button>
     <div id="check-error" class="error"></div>
+
+    <div id="job-progress" class="hidden">
+      <div class="score" id="job-title"></div>
+      <div class="progress-bar"><div id="job-bar" style="width:0%"></div></div>
+      <table class="jobs"><thead><tr>
+        <th>Ученик</th><th>Статус</th><th>Балл</th><th>Уверенность</th>
+      </tr></thead><tbody id="job-rows"></tbody></table>
+    </div>
+
     <div id="check-result"></div>
   </section>
 
@@ -131,7 +245,9 @@ window.MathJax = {tex: {inlineMath: [['\\(', '\\)']]}, options: {enableMenu: fal
 
 <script>
 const $ = id => document.getElementById(id);
-let photoFile = null;
+const esc = s => (s || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tex = s => s ? `\\(${s}\\)` : '';
+const confClass = c => c >= 70 ? 'high' : c >= 40 ? 'mid' : 'low';
 
 function showTab(name) {
   for (const t of ['check', 'gen']) {
@@ -140,96 +256,333 @@ function showTab(name) {
   }
 }
 
-// -------- фото: выбор и drag&drop --------
-$('photo').onchange = e => setPhoto(e.target.files[0]);
+// ============================ настройки ============================
+const settings = JSON.parse(localStorage.getItem('k6-settings') || '{}');
+addEventListener('DOMContentLoaded', () => {
+  $('set-double').checked = !!settings.double;
+  $('set-photos').checked = settings.photos !== false;
+  $('set-group').value = settings.group || '';
+  $('check-group').value = settings.group || '';
+  const save = () => {
+    settings.double = $('set-double').checked;
+    settings.photos = $('set-photos').checked;
+    settings.group = $('set-group').value.trim();
+    localStorage.setItem('k6-settings', JSON.stringify(settings));
+  };
+  $('set-double').onchange = save;
+  $('set-photos').onchange = save;
+  $('set-group').onchange = () => { save(); $('check-group').value = settings.group; };
+  $('key-text').oninput = updateModeHint;
+  $('key-id').oninput = updateModeHint;
+  updateModeHint();
+});
+function updateModeHint() {
+  const keyless = !$('key-text').value.trim() && !$('key-id').value.trim();
+  $('mode-hint').innerHTML = keyless
+    ? '🤖 Режим <b>без ключа</b>: система сама определит задачи и вычислит эталоны'
+    : '🔑 Проверка по ключу преподавателя';
+}
+
+// ============================ drawer ============================
+function toggleDrawer(open) {
+  $('drawer').classList.toggle('open', open);
+  $('overlay').classList.toggle('open', open);
+  if (open) loadHistory();
+}
+async function loadHistory() {
+  try {
+    const gsel = $('hist-group');
+    const current = gsel.value;
+    const gr = await (await fetch('/api/groups')).json();
+    gsel.innerHTML = '<option value="">все группы</option>' + gr.groups.map(g =>
+      `<option value="${esc(g.group)}" ${g.group === current ? 'selected' : ''}>` +
+      `${g.group || '(без группы)'} — ${g.total}${g.flagged ? ' ⚠' + g.flagged : ''}</option>`).join('');
+    const q = gsel.value ? '?group=' + encodeURIComponent(gsel.value) : '';
+    const h = await (await fetch('/api/history' + q)).json();
+    if (!h.checks.length) {
+      $('hist-list').innerHTML = '<span class="muted">пока нет проверенных работ</span>';
+      return;
+    }
+    $('hist-list').innerHTML = h.checks.map(c => {
+      const when = new Date(c.created).toLocaleString('ru-RU',
+        {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
+      const status = c.status === 'error' ? ' · ⛔ ошибка'
+        : c.status !== 'done' ? ' · ⏳' : c.needs_review ? ' · ⚠ требует внимания'
+        : c.reviewed ? ' · ✎ проверено вручную' : '';
+      return `<div class="hist-item" onclick="openWork('${c.id}')">
+        <div class="top">
+          <span class="who">${esc(c.student || 'без имени')}${c.grp ? ' · ' + esc(c.grp) : ''}</span>
+          <span><b>${c.score}/${c.max_score}</b>
+            <span class="conf ${confClass(c.confidence)}">${c.confidence}%</span>
+            <button class="del" title="удалить"
+              onclick="event.stopPropagation(); delWork('${c.id}')">🗑</button></span>
+        </div>
+        <div class="when">${when}${status}</div>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    $('hist-list').innerHTML = '<span class="muted">не удалось загрузить историю</span>';
+  }
+}
+async function delWork(id) { await fetch('/api/works/' + id, {method: 'DELETE'}); loadHistory(); }
+async function openWork(id) {
+  const w = await (await fetch('/api/works/' + id)).json();
+  toggleDrawer(false);
+  showTab('check');
+  $('job-progress').classList.add('hidden');
+  renderReport(w.report, w);
+}
+
+// ============================ загрузка страниц ============================
+// pages: [{file, url}], workOf[i] = индекс работы, students[w] = имя
+let pages = [], workOf = [], students = [];
+
+$('photo').onchange = e => addFiles([...e.target.files]);
 const drop = $('drop');
 drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
 drop.ondragleave = () => drop.classList.remove('over');
-drop.ondrop = e => {
-  e.preventDefault(); drop.classList.remove('over');
-  if (e.dataTransfer.files[0]) setPhoto(e.dataTransfer.files[0]);
-};
-function setPhoto(f) {
-  if (!f) return;
-  photoFile = f;
-  const url = URL.createObjectURL(f);
-  drop.innerHTML = `<img src="${url}" alt=""><div class="muted">${f.name} — нажмите, чтобы заменить</div>`;
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over');
+                     addFiles([...e.dataTransfer.files]); };
+function addFiles(files) {
+  for (const f of files.filter(f => f.type.startsWith('image/'))) {
+    pages.push({file: f, url: URL.createObjectURL(f)});
+    workOf.push(Math.max(-1, ...workOf) + 1);   // каждая новая страница = новая работа
+    students.push('');
+  }
+  renderWorks();
+}
+function worksCount() { return workOf.length ? Math.max(...workOf) + 1 : 0; }
+function normalizeWorks() {
+  // перенумеровываем работы подряд: 0..N без дыр
+  const order = [...new Set(workOf)];
+  const map = new Map(order.map((w, i) => [w, i]));
+  workOf = workOf.map(w => map.get(w));
+  const st = [];
+  workOf.forEach((w, i) => { if (st[w] === undefined) st[w] = students[w] ?? ''; });
+  students = order.map((w, i) => students[w] ?? '');
+}
+function mergeUp(i) {   // присоединить страницу i к предыдущей работе
+  if (workOf[i] > 0) { workOf[i] = workOf[i] - 1; normalizeWorks(); renderWorks(); }
+}
+function splitOff(i) {  // отделить страницу i в новую работу
+  workOf[i] = Math.max(...workOf) + 1; normalizeWorks(); renderWorks();
+}
+function removePage(i) {
+  pages.splice(i, 1); workOf.splice(i, 1); normalizeWorks(); renderWorks();
+}
+function renderWorks() {
+  normalizeWorks();
+  const n = worksCount();
+  if (!n) { $('works-list').innerHTML = ''; $('check-btn').textContent = 'Проверить'; return; }
+  let html = '';
+  for (let w = 0; w < n; w++) {
+    const idxs = workOf.map((x, i) => x === w ? i : -1).filter(i => i >= 0);
+    html += `<div class="workbox"><div class="wb-head">
+      <b>Работа ${w + 1}</b>
+      <input type="text" placeholder="Ученик (необязательно)" value="${esc(students[w] || '')}"
+        onchange="students[${w}] = this.value">
+      <span class="muted">${idxs.length} стр.</span></div><div class="pages">`;
+    for (const i of idxs) {
+      html += `<div class="page"><img src="${pages[i].url}" alt="">
+        <div>${w > 0 ? `<button onclick="mergeUp(${i})" title="это продолжение предыдущей работы">⤵ к работе ${w}</button>` : ''}
+        ${idxs.length > 1 ? `<button onclick="splitOff(${i})">✂ отделить</button>` : ''}
+        <button onclick="removePage(${i})" style="color:var(--bad)">убрать</button></div></div>`;
+    }
+    html += `</div></div>`;
+  }
+  $('works-list').innerHTML = html;
+  $('check-btn').textContent = n === 1 ? 'Проверить работу' : `Проверить всё (${n} работ)`;
 }
 
-// -------- справочники --------
-fetch('/api/topics').then(r => r.json()).then(d => {
-  $('g-topic').innerHTML = d.topics.map(t => `<option value="${t.key}">${t.name}</option>`).join('');
-  $('g-diff').innerHTML = d.difficulties.map(x => `<option value="${x.level}" ${x.level===2?'selected':''}>${x.name}</option>`).join('');
-});
-
-// -------- проверка --------
-async function runCheck() {
+// ============================ отправка пакета ============================
+let pollTimer = null;
+async function submitJob() {
   $('check-error').textContent = ''; $('check-result').innerHTML = '';
-  if (!photoFile) { $('check-error').textContent = 'Загрузите фото работы.'; return; }
+  if (!pages.length) { $('check-error').textContent = 'Загрузите фото работ.'; return; }
   const fd = new FormData();
-  fd.append('photo', photoFile);
+  const manifest = {works: []};
+  for (let w = 0; w < worksCount(); w++) {
+    const files = [];
+    workOf.forEach((x, i) => {
+      if (x === w) {
+        const name = `p${i}_${pages[i].file.name}`;
+        fd.append('photos', pages[i].file, name);
+        files.push(name);
+      }
+    });
+    manifest.works.push({files, student: students[w] || ''});
+  }
+  fd.append('manifest', JSON.stringify(manifest));
+  fd.append('group', $('check-group').value);
   fd.append('key_text', $('key-text').value);
   fd.append('key_id', $('key-id').value);
   fd.append('variant', $('key-variant').value);
+  if (settings.double) fd.append('double_check', '1');
+  fd.append('save_photos', settings.photos === false ? '0' : '1');
+
   const btn = $('check-btn');
-  btn.disabled = true; btn.textContent = 'Распознаю… (10–40 сек)';
+  btn.disabled = true; btn.textContent = 'Отправляю…';
   try {
-    const r = await fetch('/api/check', { method: 'POST', body: fd });
+    const r = await fetch('/api/jobs', {method: 'POST', body: fd});
     const data = await r.json();
     if (!r.ok) throw new Error(data.detail || r.statusText);
-    renderReport(data);
+    pages = []; workOf = []; students = []; renderWorks();
+    pollJob(data.job);
   } catch (e) {
     $('check-error').textContent = 'Ошибка: ' + e.message;
   } finally {
-    btn.disabled = false; btn.textContent = 'Проверить';
+    btn.disabled = false; renderWorks();
   }
 }
 
-const V = {
-  correct:    { icon: '✅', text: 'верно' },
-  incorrect:  { icon: '❌', text: 'неверно' },
-  unreadable: { icon: '⚠️', text: 'неразборчиво — проверьте вручную' },
-  missing:    { icon: '➖', text: 'нет решения' },
-};
-const esc = s => (s || '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const tex = s => s ? `\\(${s.replace(/\\\\/g, '\\')}\\)` : '';
+const STATUS_TEXT = {queued: '⏳ в очереди', processing: '🔄 распознаётся…',
+                     done: '✅ готово', error: '⛔ ошибка'};
+async function pollJob(jobId) {
+  $('job-progress').classList.remove('hidden');
+  clearInterval(pollTimer);
+  const tick = async () => {
+    const job = await (await fetch('/api/jobs/' + jobId)).json();
+    $('job-title').textContent = `Проверка: ${job.done} из ${job.total} готово`;
+    $('job-bar').style.width = (100 * job.done / Math.max(1, job.total)) + '%';
+    $('job-rows').innerHTML = job.works.map(w => `
+      <tr class="${w.status === 'done' ? 'done' : ''}"
+          ${w.status === 'done' ? `onclick="openWork('${w.id}')"` : ''}>
+        <td>${esc(w.student || 'без имени')}</td>
+        <td>${STATUS_TEXT[w.status] || w.status}${w.error ? ' — ' + esc(w.error) : ''}</td>
+        <td>${w.status === 'done' ? `<b>${w.score}/${w.max_score}</b>` : '—'}</td>
+        <td>${w.status === 'done'
+              ? `<span class="conf ${confClass(w.confidence)}">${w.confidence}%</span>` +
+                (w.needs_review ? ' ⚠' : '') : '—'}</td>
+      </tr>`).join('');
+    if (job.done >= job.total) {
+      clearInterval(pollTimer);
+      loadHistory();
+      if (job.total === 1 && job.works[0].status === 'done') openWork(job.works[0].id);
+    }
+  };
+  await tick();
+  pollTimer = setInterval(tick, 2500);
+}
 
-function renderReport(d) {
-  let html = `<div class="score">Итог: ${d.score} / ${d.max_score} баллов` +
-             `<span class="pill">${esc(d.backend)}</span></div>`;
-  if (d.needs_review) html += `<div class="muted">⚠️ Есть неразборчивые задания — нужна ручная проверка.</div>`;
-  for (const r of d.results) {
-    const v = V[r.verdict] || V.missing;
-    html += `<div class="task ${r.verdict}">
-      <div class="head">${v.icon} Задание ${r.num} — ${v.text} (${r.points}/${r.max_points})</div>`;
-    if (r.student_answer) html += `<div class="detail">распознано: ${tex(esc(r.student_answer))}</div>`;
-    if (r.verdict === 'incorrect' && r.key_answer)
-      html += `<div class="detail">правильный ответ: ${tex(esc(r.key_answer))}</div>`;
-    if (r.steps && r.steps.length)
-      html += `<div class="detail">ход решения: ${r.steps.map(s => tex(esc(s))).join(' → ')}</div>`;
-    if (r.comment) html += `<div class="detail">💬 ${esc(r.comment)}</div>`;
-    html += `</div>`;
+// ============================ отчёт ============================
+const V = {
+  correct:    {icon: '✅', text: 'верно'},
+  incorrect:  {icon: '❌', text: 'неверно'},
+  uncertain:  {icon: '❓', text: 'не удалось сверить — проверьте вручную'},
+  unreadable: {icon: '⚠️', text: 'неразборчиво — проверьте вручную'},
+  missing:    {icon: '➖', text: 'нет решения'},
+};
+const KEY_SOURCE = {manual: '🔑 ключ преподавателя', sympy: '🧮 вычислено SymPy',
+                    model: '🤖 решение модели', none: ''};
+let currentWork = null;
+
+function renderReport(d, work) {
+  currentWork = work;
+  let html = '';
+  if (work && work.student !== undefined) {
+    const when = new Date(work.created).toLocaleString('ru-RU');
+    html += `<div class="muted" style="margin-top:14px">${esc(work.student || 'без имени')}` +
+            `${work.grp ? ' · ' + esc(work.grp) : ''} · ${when}` +
+            `${work.reviewed ? ' · ✎ проверено вручную' : ''}</div>`;
   }
+  html += `<div class="score">Итог: <span id="rep-score">${d.score}</span> / ${d.max_score} баллов
+    <span class="conf ${confClass(d.confidence)}" id="rep-conf">уверенность ${d.confidence}%</span>
+    ${d.mode === 'auto' ? '<span class="pill mode">без ключа</span>' : ''}
+    <span class="pill">${esc(d.backend)}</span></div>`;
+
+  if (d.confidence < 40) {
+    html += `<div class="banner low">🔴 <b>Высокий риск ошибки распознавания.</b>
+      Не доверяйте этой автопроверке — просмотрите работу глазами.</div>`;
+  } else if (d.confidence < 70 || d.needs_review) {
+    html += `<div class="banner mid">⚠️ <b>Есть задания с пониженной уверенностью.</b>
+      Их стоит перепроверить вручную — они подсвечены ниже.</div>`;
+  } else {
+    html += `<div class="banner ok">✅ Все задания распознаны уверенно.</div>`;
+  }
+  if (d.photo_warnings && d.photo_warnings.length) {
+    html += `<div class="banner mid">📷 Качество фото: ${d.photo_warnings.map(esc).join('; ')}.</div>`;
+  }
+
+  const photos = (work && work.photos) || [];
+  for (const r of d.results) html += taskCard(r, photos);
   $('check-result').innerHTML = html;
   if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([$('check-result')]);
 }
 
-// -------- генерация --------
+function taskCard(r, photos) {
+  const v = V[r.verdict] || V.missing;
+  const wid = currentWork ? currentWork.id : null;
+  let html = `<div class="task ${r.verdict}" id="task-${r.num}"><div class="body">
+    <div class="head">${v.icon} Задание ${r.num} — ${v.text} (${r.points}/${r.max_points})
+      <span class="conf ${confClass(r.confidence)}">${r.confidence}%</span>
+      ${r.manual ? '<span class="pill">✎ вручную</span>' : ''}
+      ${KEY_SOURCE[r.key_source] ? `<span class="muted">${KEY_SOURCE[r.key_source]}</span>` : ''}</div>`;
+  if (r.student_answer) {
+    html += `<div class="detail">распознано: ${tex(esc(r.student_answer))}
+      ${wid ? `<button class="edit-ans" title="исправить распознанный ответ"
+        onclick="editAnswer(${r.num})">✏️</button>` : ''}
+      ${r.original_answer ? `<span class="muted">(было: ${esc(r.original_answer)})</span>` : ''}</div>`;
+  }
+  if (r.verdict === 'incorrect' && r.key_answer)
+    html += `<div class="detail">правильный ответ: ${tex(esc(r.key_answer))}</div>`;
+  if (r.steps && r.steps.length)
+    html += `<div class="detail">ход решения: ${r.steps.map(s => tex(esc(s))).join(' → ')}</div>`;
+  if (r.confidence < 70 && r.risk_reasons && r.risk_reasons.length)
+    html += `<div class="risks">⚠ ${r.risk_reasons.map(esc).join('; ')}</div>`;
+  if (r.comment) html += `<div class="detail">💬 ${esc(r.comment)}</div>`;
+  if (wid && r.verdict !== 'missing') {
+    html += `<div class="tools">
+      <button class="btn small ghost" onclick="patchTask(${r.num}, {verdict:'correct'})">✓ засчитать</button>
+      <button class="btn small ghost bad" onclick="patchTask(${r.num}, {verdict:'incorrect'})">✗ не засчитывать</button>
+      <span class="muted">баллы:</span>
+      <input type="number" min="0" max="${r.max_points}" value="${r.points}"
+        onchange="patchTask(${r.num}, {verdict: this.value > 0 ? 'correct' : 'incorrect', points: +this.value})">
+    </div>`;
+  }
+  html += `</div>`;
+  if (wid && photos.length) {
+    html += `<div class="thumb"><img src="/api/works/${wid}/photos/${photos[0]}"
+      onclick="$('lightbox-img').src = this.src; $('lightbox').classList.add('open')"
+      onerror="this.parentElement.style.display='none'" alt="фото"></div>`;
+  }
+  return html + `</div>`;
+}
+
+async function patchTask(num, body) {
+  if (!currentWork) return;
+  try {
+    const r = await fetch(`/api/works/${currentWork.id}/tasks/${num}`, {
+      method: 'PATCH', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body)});
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || r.statusText);
+    openWork(currentWork.id);   // перерисовать отчёт с пересчитанным итогом
+  } catch (e) { alert('Не удалось сохранить правку: ' + e.message); }
+}
+function editAnswer(num) {
+  const cur = (currentWork.report.results.find(r => r.num === num) || {}).student_answer || '';
+  const fixed = prompt('Исправьте распознанный ответ (LaTeX). Система пересверит его с эталоном:', cur);
+  if (fixed !== null && fixed.trim() && fixed !== cur)
+    patchTask(num, {corrected_answer: fixed.trim()});
+}
+
+// ============================ справочники и генерация ============================
+fetch('/api/topics').then(r => r.json()).then(d => {
+  $('g-topic').innerHTML = d.topics.map(t => `<option value="${t.key}">${t.name}</option>`).join('');
+  $('g-diff').innerHTML = d.difficulties.map(x =>
+    `<option value="${x.level}" ${x.level===2?'selected':''}>${x.name}</option>`).join('');
+});
 async function runGenerate() {
   $('gen-error').textContent = ''; $('gen-result').innerHTML = '';
   const btn = $('gen-btn');
   btn.disabled = true; btn.textContent = 'Генерирую…';
   try {
     const r = await fetch('/api/generate', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
-        topic: $('g-topic').value,
-        difficulty: +$('g-diff').value,
-        n_variants: +$('g-variants').value,
-        n_problems: +$('g-problems').value,
-        title: $('g-title').value,
-      }),
-    });
+        topic: $('g-topic').value, difficulty: +$('g-diff').value,
+        n_variants: +$('g-variants').value, n_problems: +$('g-problems').value,
+        title: $('g-title').value})});
     const data = await r.json();
     if (!r.ok) throw new Error(data.detail || r.statusText);
     $('gen-result').innerHTML = `
@@ -237,10 +590,8 @@ async function runGenerate() {
         <a href="${data.variants_pdf}" download>⬇️ Варианты (PDF)</a>
         <a href="${data.answers_pdf}" download>⬇️ Ответы для преподавателя (PDF)</a>
       </div>
-      <div class="muted" style="margin-top:8px">
-        ID контрольной: <b>${data.key_id}</b> — укажите его на вкладке «Проверить работу»,
-        чтобы сверять работы по этой КР без ручного ввода ключа.
-      </div>`;
+      <div class="muted" style="margin-top:8px">ID контрольной: <b>${data.key_id}</b> —
+        укажите его на вкладке «Проверить работы», чтобы сверять по этой КР без ручного ключа.</div>`;
   } catch (e) {
     $('gen-error').textContent = 'Ошибка: ' + e.message;
   } finally {

@@ -4,4 +4,6 @@ __pycache__/
 .env
 out/
 data/answer_keys/*.json
+data/app.db
+data/photos/
 eval/dataset/

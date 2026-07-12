@@ -49,7 +49,8 @@ def main():
             print(f"⚠️ пропуск: нет файла {img}")
             continue
         try:
-            tasks, backend = recognize_work(prepare_photo(img.read_bytes()))
+            prepared, _quality = prepare_photo(img.read_bytes())
+            tasks, backend = recognize_work(prepared)
         except Exception as e:
             print(f"❌ {fname}: распознавание упало: {e}")
             total += len(gt["tasks"])

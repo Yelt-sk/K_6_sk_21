@@ -1,7 +1,10 @@
 """Веб-приложение «Ассистент преподавателя математики».
 
-Запуск:  uvicorn api.main:app --reload
+Запуск:  uvicorn api.main:app --port 8000
 UI:      http://localhost:8000
+
+Проверка устроена как пакет (job) из работ (work); работа — 1+ фото.
+Очередь — asyncio внутри процесса, воркеров CHECK_CONCURRENCY (по умолч. 1).
 """
 
 from __future__ import annotations
@@ -9,8 +12,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import re
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -18,14 +23,17 @@ from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from api import storage
 from core.generation import (DIFFICULTY_NAMES, TOPICS, build_variants,
                              render_answers_pdf, render_paper_pdf)
-from core.grading import grade_work
+from core.grading import compare_answers, grade_work, grade_work_auto
+from core.grading.grader import CONF_HIGH, VERDICT_TEXT, Verdict
 from core.preprocessing import prepare_photo
 from core.recognition import RecognitionError, recognize_work
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("api")
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_DIR = ROOT / "out"
@@ -33,7 +41,104 @@ KEYS_DIR = ROOT / "data" / "answer_keys"
 OUT_DIR.mkdir(exist_ok=True)
 KEYS_DIR.mkdir(parents=True, exist_ok=True)
 
-app = FastAPI(title="Ассистент преподавателя математики")
+_queue: asyncio.Queue = asyncio.Queue()
+
+
+# ------------------------------------------------------------ обработка работы
+
+def _report_payload(work_id: str, mode: str, backend: str, report) -> dict:
+    return {
+        "id": work_id,
+        "mode": mode,
+        "backend": backend,
+        "score": report.score,
+        "max_score": report.max_score,
+        "confidence": report.confidence,
+        "needs_review": report.needs_review,
+        "photo_warnings": report.photo_warnings,
+        "results": [
+            {
+                "num": r.num,
+                "verdict": r.verdict.value,
+                "student_answer": r.student_answer,
+                "original_answer": None,
+                "key_answer": r.key_answer,
+                "key_source": r.key_source,
+                "points": r.points,
+                "max_points": r.max_points,
+                "comment": r.comment,
+                "confidence": r.confidence,
+                "risk_reasons": r.risk_reasons,
+                "steps": r.steps,
+                "manual": False,
+            }
+            for r in report.results
+        ],
+    }
+
+
+def _process_work_sync(images: list[bytes], answer_key: dict | None,
+                       double_check: bool) -> tuple[str, str, object]:
+    """Распознавание + проверка одной работы (в thread-пуле)."""
+    prepared, quality = [], None
+    for img in images:
+        p, q = prepare_photo(img)
+        prepared.append(p)
+        if quality is None or q.get("penalty", 0) > quality.get("penalty", 0):
+            quality = q  # худшая страница определяет предупреждения
+
+    tasks, backend = recognize_work(prepared)
+    second = None
+    if double_check:
+        second, _ = recognize_work(prepared)
+        backend = f"{backend} ×2"
+
+    if answer_key is None:
+        mode = "auto"
+        report = grade_work_auto(tasks, photo_quality=quality, second_pass=second)
+    else:
+        mode = "key"
+        report = grade_work(tasks, answer_key, photo_quality=quality,
+                            second_pass=second)
+    # шаги храним в результатах для UI
+    steps_by_num = {t["num"]: t.get("steps_latex", []) for t in tasks}
+    for r in report.results:
+        r.steps = steps_by_num.get(r.num, [])
+    return mode, backend, report
+
+
+async def _worker():
+    while True:
+        work_id, images, answer_key, double_check, job_id = await _queue.get()
+        storage.set_work_status(work_id, "processing")
+        try:
+            mode, backend, report = await asyncio.to_thread(
+                _process_work_sync, images, answer_key, double_check)
+            payload = _report_payload(work_id, mode, backend, report)
+            storage.finish_work(
+                work_id, backend=backend, score=report.score,
+                max_score=report.max_score, confidence=report.confidence,
+                needs_review=report.needs_review, report=payload)
+        except Exception as e:  # ошибка одной работы не валит пакет
+            log.exception("Работа %s не проверилась", work_id)
+            storage.set_work_status(work_id, "error", str(e))
+        finally:
+            if job_id:
+                storage.bump_job(job_id)
+            _queue.task_done()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    n = max(1, int(os.getenv("CHECK_CONCURRENCY", "1")))
+    workers = [asyncio.create_task(_worker()) for _ in range(n)]
+    log.info("Очередь проверки: %d воркер(ов)", n)
+    yield
+    for w in workers:
+        w.cancel()
+
+
+app = FastAPI(title="Ассистент преподавателя математики", lifespan=lifespan)
 
 
 @app.get("/api/topics")
@@ -62,7 +167,6 @@ async def generate(payload: dict):
         variants = build_variants(topic, difficulty, n_variants, n_problems)
         render_paper_pdf(variants, topic, difficulty, job_dir / "variants.pdf", title)
         render_answers_pdf(variants, topic, difficulty, job_dir / "answers.pdf", title)
-        # ключ ответов — сразу пригоден для проверки работ по этой КР
         key = {
             "title": title, "topic": topic, "difficulty": difficulty,
             "variants": {
@@ -95,7 +199,7 @@ def files(job: str, name: str):
     return FileResponse(path, media_type="application/pdf", filename=f"{job}_{name}")
 
 
-# ----------------------------------------------------------- проверка работы
+# ------------------------------------------------------------ ключи и пакеты
 
 def _parse_key_text(text: str) -> dict:
     """Ключ из textarea: строки вида «1) ответ», «2. ответ» или просто по строке."""
@@ -114,16 +218,11 @@ def _parse_key_text(text: str) -> dict:
     return {"tasks": tasks}
 
 
-@app.post("/api/check")
-async def check(
-    photo: UploadFile = File(...),
-    key_text: str = Form(""),
-    key_id: str = Form(""),
-    variant: str = Form(""),
-):
+def _resolve_key(key_text: str, key_id: str, variant: str) -> dict | None:
+    """Ключ преподавателя или None — режим «без ключа»."""
     if key_text.strip():
-        answer_key = _parse_key_text(key_text)
-    elif key_id.strip():
+        return _parse_key_text(key_text)
+    if key_id.strip():
         key_path = KEYS_DIR / f"{key_id.strip()}.json"
         if not key_path.exists():
             raise HTTPException(404, f"Ключ {key_id} не найден")
@@ -131,46 +230,183 @@ async def check(
         v = variant.strip() or "1"
         if v not in stored["variants"]:
             raise HTTPException(400, f"В ключе {key_id} нет варианта {v}")
-        answer_key = stored["variants"][v]
-    else:
-        raise HTTPException(400, "Укажите ключ ответов (текстом или key_id + вариант)")
+        return stored["variants"][v]
+    return None
 
-    raw = await photo.read()
-    if len(raw) > 15 * 1024 * 1024:
-        raise HTTPException(400, "Файл больше 15 МБ")
 
-    def _do():
-        prepared = prepare_photo(raw)
-        tasks, backend = recognize_work(prepared)
-        report = grade_work(tasks, answer_key)
-        return tasks, backend, report
+@app.post("/api/jobs")
+async def create_job(
+    photos: list[UploadFile] = File(...),
+    manifest: str = Form("{}"),
+    group: str = Form(""),
+    key_text: str = Form(""),
+    key_id: str = Form(""),
+    variant: str = Form(""),
+    double_check: str = Form(""),
+    save_photos: str = Form("1"),
+):
+    """Пакет проверки. manifest: {"works": [{"files": ["a.jpg"], "student": ""}]}.
+    Без manifest каждый файл — отдельная работа. Пустой ключ = режим «без ключа»."""
+    answer_key = _resolve_key(key_text, key_id, variant)
+
+    by_name: dict[str, bytes] = {}
+    for up in photos:
+        data = await up.read()
+        if len(data) > 15 * 1024 * 1024:
+            raise HTTPException(400, f"{up.filename}: файл больше 15 МБ")
+        by_name[up.filename] = data
+    if not by_name:
+        raise HTTPException(400, "Не загружено ни одного фото")
 
     try:
-        tasks, backend, report = await asyncio.to_thread(_do)
-    except RecognitionError as e:
-        raise HTTPException(503, str(e))
+        man = json.loads(manifest or "{}")
+    except json.JSONDecodeError:
+        raise HTTPException(400, "manifest: некорректный JSON")
+    works_def = man.get("works") or [
+        {"files": [name], "student": ""} for name in by_name
+    ]
 
-    return {
-        "backend": backend,
-        "score": report.score,
-        "max_score": report.max_score,
-        "needs_review": report.needs_review,
-        "results": [
-            {
-                "num": r.num,
-                "verdict": r.verdict.value,
-                "student_answer": r.student_answer,
-                "key_answer": r.key_answer,
-                "points": r.points,
-                "max_points": r.max_points,
-                "comment": r.comment,
-                "steps": next((t.get("steps_latex", []) for t in tasks
-                               if t.get("num") == r.num), []),
-            }
-            for r in report.results
-        ],
-        "report_text": report.to_text(),
-    }
+    job_id = storage.create_job(group, total=len(works_def))
+    created = []
+    for wd in works_def:
+        files_ = [f for f in wd.get("files", []) if f in by_name]
+        if not files_:
+            continue
+        images = [by_name[f] for f in files_]
+        work_id = storage.create_work(
+            job_id=job_id, grp=group, student=wd.get("student", ""),
+            mode="key" if answer_key else "auto",
+            photos=[f"{i}.jpg" for i in range(len(images))])
+        if save_photos.strip() != "0":
+            for i, img in enumerate(images):
+                storage.save_photo(work_id, i, img)
+        await _queue.put((work_id, images, answer_key,
+                          bool(double_check.strip()), job_id))
+        created.append(work_id)
+    if not created:
+        raise HTTPException(400, "manifest не ссылается ни на один загруженный файл")
+    return {"job": job_id, "works": created, "total": len(created),
+            "mode": "key" if answer_key else "auto"}
+
+
+@app.get("/api/jobs/{job_id}")
+def job_status(job_id: str):
+    job = storage.get_job(job_id)
+    if job is None:
+        raise HTTPException(404, "Пакет не найден")
+    return job
+
+
+# ------------------------------------------------------------------- история
+
+@app.get("/api/history")
+def history(group: str | None = None):
+    return {"checks": storage.list_works(group)}
+
+
+@app.get("/api/groups")
+def groups():
+    return {"groups": storage.list_groups()}
+
+
+@app.get("/api/works/{work_id}")
+def work_get(work_id: str):
+    work = storage.get_work(work_id)
+    if work is None:
+        raise HTTPException(404, "Работа не найдена")
+    return work
+
+
+@app.delete("/api/works/{work_id}")
+def work_delete(work_id: str):
+    if not storage.delete_work(work_id):
+        raise HTTPException(404, "Работа не найдена")
+    return {"ok": True}
+
+
+@app.get("/api/works/{work_id}/photos/{name}")
+def work_photo(work_id: str, name: str):
+    path = storage.photo_path(work_id, name)
+    if path is None:
+        raise HTTPException(404, "Фото не сохранено")
+    return FileResponse(path, media_type="image/jpeg")
+
+
+# ------------------------------------------------ правки преподавателя (С6/С7)
+
+def _recount(report: dict) -> None:
+    """Пересчёт итогов работы после правки задания."""
+    results = report["results"]
+    report["score"] = sum(r["points"] for r in results)
+    graded = [r["confidence"] for r in results if r["verdict"] != "missing"]
+    report["confidence"] = min(graded) if graded else 0
+    report["needs_review"] = any(
+        not r.get("manual") and (
+            r["confidence"] < CONF_HIGH or r["verdict"] in ("uncertain", "unreadable"))
+        for r in results)
+
+
+@app.patch("/api/works/{work_id}/tasks/{num}")
+def work_task_patch(work_id: str, num: int, patch: dict):
+    """Правки преподавателя:
+    {"verdict": "correct"|"incorrect", "points": n} — ручной вердикт (С6);
+    {"corrected_answer": "..."} — исправленное распознавание + пересверка (С7).
+    """
+    work = storage.get_work(work_id)
+    if work is None:
+        raise HTTPException(404, "Работа не найдена")
+    report = work["report"]
+    result = next((r for r in report.get("results", []) if r["num"] == num), None)
+    if result is None:
+        raise HTTPException(404, f"В работе нет задания {num}")
+
+    if "corrected_answer" in patch:  # С7: исправили распознанный ответ
+        corrected = str(patch["corrected_answer"]).strip()
+        if not corrected:
+            raise HTTPException(400, "Пустой исправленный ответ")
+        if result.get("original_answer") is None:
+            result["original_answer"] = result["student_answer"]
+        result["student_answer"] = corrected
+        key_answer = result.get("key_answer") or ""
+        ok = compare_answers(corrected, key_answer) if key_answer else None
+        if ok is None:
+            result["verdict"] = Verdict.UNCERTAIN.value
+            result["points"] = 0
+            result["confidence"] = 50
+            result["risk_reasons"] = ["исправленный ответ не удалось сверить с эталоном"]
+        else:
+            result["verdict"] = (Verdict.CORRECT if ok else Verdict.INCORRECT).value
+            result["points"] = result["max_points"] if ok else 0
+            result["confidence"] = 95
+            result["risk_reasons"] = ["ответ исправлен преподавателем, сверка символьная"]
+        result["manual"] = True
+
+    if "verdict" in patch:  # С6: ручной вердикт
+        v = str(patch["verdict"])
+        if v not in ("correct", "incorrect"):
+            raise HTTPException(400, "verdict: correct | incorrect")
+        result["verdict"] = v
+        default_pts = result["max_points"] if v == "correct" else 0
+        result["points"] = max(0, min(int(patch.get("points", default_pts)),
+                                      result["max_points"]))
+        result["confidence"] = 100
+        result["risk_reasons"] = ["вердикт установлен преподавателем"]
+        result["manual"] = True
+    elif "points" in patch and "corrected_answer" not in patch:
+        result["points"] = max(0, min(int(patch["points"]), result["max_points"]))
+        result["confidence"] = 100
+        result["manual"] = True
+
+    if not result.get("manual"):
+        raise HTTPException(400, "Нечего применять: ожидаю verdict/points/corrected_answer")
+
+    _recount(report)
+    storage.update_work_report(
+        work_id, report=report, score=report["score"],
+        confidence=report["confidence"], needs_review=report["needs_review"])
+    return {"ok": True, "result": result, "score": report["score"],
+            "max_score": report["max_score"], "confidence": report["confidence"],
+            "needs_review": report["needs_review"]}
 
 
 # статика в конце, чтобы не перекрывать /api и /files

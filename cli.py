@@ -50,9 +50,10 @@ def cmd_check(args):
         sys.exit("Укажите ключ: --key '1) ответ' (можно несколько) или --key-file key.json")
 
     raw = Path(args.photo).read_bytes()
-    tasks, backend = recognize_work(prepare_photo(raw))
+    prepared, quality = prepare_photo(raw)
+    tasks, backend = recognize_work(prepared)
     print(f"Бэкенд распознавания: {backend}\n")
-    print(grade_work(tasks, key).to_text())
+    print(grade_work(tasks, key, photo_quality=quality).to_text())
 
 
 def main():

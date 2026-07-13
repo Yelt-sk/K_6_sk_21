@@ -16,11 +16,13 @@ import os
 import re
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from api import storage
@@ -330,6 +332,62 @@ def work_photo(work_id: str, name: str):
     if path is None:
         raise HTTPException(404, "Фото не сохранено")
     return FileResponse(path, media_type="image/jpeg")
+
+
+@app.get("/api/works/{work_id}/student.pdf")
+async def student_pdf(work_id: str):
+    """Отчёт для студента (С9): вердикты и правильные ответы, без внутренней кухни."""
+    work = storage.get_work(work_id)
+    if work is None:
+        raise HTTPException(404, "Работа не найдена")
+    if work.get("status") != "done":
+        raise HTTPException(400, "Работа ещё не проверена")
+
+    from core.reporting import render_student_pdf
+
+    out = OUT_DIR / "student_reports" / f"{work_id}.pdf"
+    await asyncio.to_thread(render_student_pdf, work, out)
+    fname = f"отчёт_{(work.get('student') or work_id).replace(' ', '_')}.pdf"
+    return FileResponse(out, media_type="application/pdf", filename=fname)
+
+
+_VERDICT_MARK = {"correct": "✓", "incorrect": "✗", "uncertain": "?",
+                 "unreadable": "?", "missing": "—"}
+
+
+@app.get("/api/export.csv")
+def export_csv(group: str | None = None):
+    """Ведомость (С10): все проверенные работы одной таблицей.
+    UTF-8 BOM + «;» — чтобы русский Excel открыл без танцев."""
+    rows = [["Дата", "Группа", "Ученик", "Балл", "Из", "Процент",
+             "Уверенность %", "Требует внимания", "Режим", "Задания"]]
+    for w in storage.list_works(group, limit=10000):
+        if w["status"] != "done":
+            continue
+        full = storage.get_work(w["id"])
+        results = (full.get("report") or {}).get("results", [])
+        tasks_s = " ".join(
+            f"{r['num']}{_VERDICT_MARK.get(r['verdict'], '?')}" for r in results)
+        try:
+            date_s = datetime.fromisoformat(w["created"]).strftime("%d.%m.%Y %H:%M")
+        except ValueError:
+            date_s = w["created"]
+        pct = round(100 * w["score"] / w["max_score"]) if w["max_score"] else 0
+        rows.append([date_s, w["grp"], w["student"], str(w["score"]),
+                     str(w["max_score"]), f"{pct}%", str(w["confidence"]),
+                     "да" if w["needs_review"] else "нет",
+                     "без ключа" if w["mode"] == "auto" else "по ключу", tasks_s])
+
+    def cell(v: str) -> str:
+        v = (v or "").replace('"', '""')
+        return f'"{v}"' if any(ch in v for ch in ';"\n') else v
+
+    bom = "﻿"  # чтобы Excel понял UTF-8
+    csv_text = bom + "\r\n".join(";".join(cell(c) for c in row) for row in rows)
+    fname = f"ведомость_{group}.csv" if group else "ведомость.csv"
+    return Response(csv_text, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition":
+                             f"attachment; filename*=UTF-8''{quote(fname)}"})
 
 
 # ------------------------------------------------ правки преподавателя (С6/С7)

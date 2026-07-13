@@ -170,6 +170,8 @@ window.MathJax = {tex: {inlineMath: [['\\(', '\\)']]}, options: {enableMenu: fal
     <h3>Проверенные работы</h3>
     <label>Фильтр по группе</label>
     <select id="hist-group" onchange="loadHistory()"><option value="">все группы</option></select>
+    <button class="btn small ghost" style="margin-top:8px" onclick="exportCsv()">
+      ⬇ Выгрузить ведомость (CSV)</button>
     <div id="hist-list" class="muted">пока нет проверенных работ</div>
   </div>
 </aside>
@@ -325,6 +327,10 @@ async function loadHistory() {
   }
 }
 async function delWork(id) { await fetch('/api/works/' + id, {method: 'DELETE'}); loadHistory(); }
+function exportCsv() {
+  const g = $('hist-group').value;
+  location.href = '/api/export.csv' + (g ? '?group=' + encodeURIComponent(g) : '');
+}
 async function openWork(id) {
   const w = await (await fetch('/api/works/' + id)).json();
   toggleDrawer(false);
@@ -488,7 +494,9 @@ function renderReport(d, work) {
   html += `<div class="score">Итог: <span id="rep-score">${d.score}</span> / ${d.max_score} баллов
     <span class="conf ${confClass(d.confidence)}" id="rep-conf">уверенность ${d.confidence}%</span>
     ${d.mode === 'auto' ? '<span class="pill mode">без ключа</span>' : ''}
-    <span class="pill">${esc(d.backend)}</span></div>`;
+    <span class="pill">${esc(d.backend)}</span>
+    ${work && work.id ? `<a class="btn small ghost" href="/api/works/${work.id}/student.pdf"
+      download style="text-decoration:none">📄 Отчёт для студента</a>` : ''}</div>`;
 
   if (d.confidence < 40) {
     html += `<div class="banner low">🔴 <b>Высокий риск ошибки распознавания.</b>

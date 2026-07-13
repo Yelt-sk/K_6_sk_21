@@ -157,13 +157,23 @@ def available_backends() -> list[tuple[str, callable]]:
 
 
 def _merge_pages(pages: list[list[dict]]) -> list[dict]:
-    """Слияние постраничных результатов: дубли номера — берём увереннее."""
+    """Слияние постраничных результатов.
+
+    Слабые модели часто нумеруют каждую страницу заново с 1. Если номера
+    очередной страницы конфликтуют с уже собранными — считаем, что нумерация
+    начата заново, и сдвигаем её вслед за максимумом предыдущих страниц.
+    """
     merged: dict[int, dict] = {}
     for tasks in pages:
+        if not tasks:
+            continue
+        seen_max = max(merged) if merged else 0
+        shift = seen_max if merged and min(t["num"] for t in tasks) <= seen_max else 0
         for t in tasks:
-            cur = merged.get(t["num"])
+            num = t["num"] + shift
+            cur = merged.get(num)
             if cur is None or t["confidence"] > cur["confidence"]:
-                merged[t["num"]] = t
+                merged[num] = {**t, "num": num}
     return [merged[n] for n in sorted(merged)]
 
 
@@ -182,14 +192,17 @@ def recognize_work(images: bytes | list[bytes],
             "OPENROUTER_API_KEY или поднимите локальный Ollama.")
 
     images_b64 = [base64.b64encode(img).decode() for img in images]
-    per_page = os.getenv("RECOGNIZE_PER_PAGE", "").strip() == "1"
+    per_page_env = os.getenv("RECOGNIZE_PER_PAGE", "").strip()
 
     errors = []
     for name, fn in chain:
         try:
+            # Маленькие локальные модели путаются в нескольких картинках —
+            # для Ollama по умолчанию распознаём постранично и сливаем по
+            # номерам заданий. Облачные VLM получают все страницы разом.
+            # Переопределение: RECOGNIZE_PER_PAGE=1 (всем) или =0 (никому).
+            per_page = (per_page_env == "1") or (per_page_env != "0" and fn is _ollama)
             if per_page and len(images_b64) > 1:
-                # слабые локальные модели путаются в нескольких картинках —
-                # постранично + слияние по номерам заданий
                 tasks = _merge_pages([fn([b64], mime) for b64 in images_b64])
             else:
                 tasks = fn(images_b64, mime)

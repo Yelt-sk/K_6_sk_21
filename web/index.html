@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ассистент преподавателя математики</title>
+<title>Диллематор — установи порядок</title>
 <script>
 window.MathJax = {tex: {inlineMath: [['\\(', '\\)']]}, options: {enableMenu: false}};
 </script>
@@ -170,8 +170,10 @@ window.MathJax = {tex: {inlineMath: [['\\(', '\\)']]}, options: {enableMenu: fal
     <h3>Проверенные работы</h3>
     <label>Фильтр по группе</label>
     <select id="hist-group" onchange="loadHistory()"><option value="">все группы</option></select>
-    <button class="btn small ghost" style="margin-top:8px" onclick="exportCsv()">
-      ⬇ Выгрузить ведомость (CSV)</button>
+    <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap">
+      <button class="btn small ghost" onclick="exportCsv()">⬇ Ведомость (CSV)</button>
+      <button class="btn small ghost" onclick="exportPdf()">⬇ Отчёт по классу (PDF)</button>
+    </div>
     <div id="hist-list" class="muted">пока нет проверенных работ</div>
   </div>
 </aside>
@@ -179,8 +181,8 @@ window.MathJax = {tex: {inlineMath: [['\\(', '\\)']]}, options: {enableMenu: fal
 <header>
   <button id="burger" onclick="toggleDrawer(true)" title="Меню">☰</button>
   <div>
-    <h1>🎓 Ассистент преподавателя математики</h1>
-    <p>Проверка рукописных работ и генерация контрольных · РУДН × Школа 21</p>
+    <h1>🎓 Диллематор</h1>
+    <p>Установи порядок! · Проверка рукописных работ и генерация контрольных · РУДН × Школа 21</p>
   </div>
 </header>
 <main>
@@ -330,6 +332,10 @@ async function delWork(id) { await fetch('/api/works/' + id, {method: 'DELETE'})
 function exportCsv() {
   const g = $('hist-group').value;
   location.href = '/api/export.csv' + (g ? '?group=' + encodeURIComponent(g) : '');
+}
+function exportPdf() {
+  const g = $('hist-group').value;
+  location.href = '/api/export.pdf' + (g ? '?group=' + encodeURIComponent(g) : '');
 }
 async function openWork(id) {
   const w = await (await fetch('/api/works/' + id)).json();

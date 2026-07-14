@@ -351,6 +351,29 @@ async def student_pdf(work_id: str):
     return FileResponse(out, media_type="application/pdf", filename=fname)
 
 
+@app.get("/api/export.pdf")
+async def export_pdf(group: str | None = None):
+    """Сводный PDF-отчёт по классу: строка на работу, средний результат."""
+    works = []
+    for w in storage.list_works(group, limit=10000):
+        if w["status"] != "done":
+            continue
+        full = storage.get_work(w["id"])
+        works.append({**w, "report": full.get("report", {})})
+    if not works:
+        raise HTTPException(404, "Нет завершённых работ для отчёта")
+
+    from core.reporting import render_group_pdf
+
+    safe = re.sub(r"[^\w\-]", "_", group or "все")
+    out = OUT_DIR / "group_reports" / f"{safe}.pdf"
+    await asyncio.to_thread(render_group_pdf, works, group or "", out)
+    fname = f"отчёт_{group or 'все_классы'}.pdf"
+    return FileResponse(out, media_type="application/pdf",
+                        headers={"Content-Disposition":
+                                 f"attachment; filename*=UTF-8''{quote(fname)}"})
+
+
 _VERDICT_MARK = {"correct": "✓", "incorrect": "✗", "uncertain": "?",
                  "unreadable": "?", "missing": "—"}
 

@@ -7,3 +7,4 @@ data/answer_keys/*.json
 data/app.db
 data/photos/
 eval/dataset/
+.claude/

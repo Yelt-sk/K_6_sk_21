@@ -3,151 +3,266 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Диллематор — установи порядок</title>
+<title>Дилемматор — установи порядок</title>
 <script>
 window.MathJax = {tex: {inlineMath: [['\\(', '\\)']]}, options: {enableMenu: false}};
+// тема — до отрисовки, чтобы не мигало
+(function(){ try { var t = localStorage.getItem('k6-theme');
+  if (t === 'dark') document.documentElement.dataset.theme = 'dark'; } catch(e){} })();
 </script>
 <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 <style>
   :root {
-    --accent: #2456d6; --accent-soft: #eaf0ff; --ok: #1a8f4c; --bad: #c92f2f;
-    --warn: #b8860b; --ink: #1c2330; --muted: #66707f; --line: #e3e7ee;
-    --warn-bg: #fdf6e3; --bad-bg: #fdecec; --ok-bg: #eaf7ef;
+    --bg: #f7f5f2; --surface: #fffdfb; --text: #1d1a18; --muted: #726b64;
+    --line: #e4ded6; --line-strong: #cec7bc;
+    --accent: #d9532b; --accent-soft: #fbeae2; --accent-600: #bf4622; --accent-700: #b5431f;
+    --ok: #2f8f57; --ok-bg: #e8f4ec;
+    --bad: #d9532b; --bad-bg: #fbeae2;
+    --warn: #b07d1e; --warn-bg: #f8efd9;
+    --neutral: #f1ece5;
+    --font-head: "Georgia", "Iowan Old Style", "Times New Roman", serif;
+    --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+    --shadow: 0 1px 2px rgba(30,25,20,.05), 0 8px 24px rgba(30,25,20,.06);
+  }
+  [data-theme="dark"] {
+    --bg: #191817; --surface: #221f1e; --text: #f0eeec; --muted: #a5a09b;
+    --line: #35312f; --line-strong: #46413e;
+    --accent: #ff7a5e; --accent-soft: #3a1d17; --accent-600: #ff8f76; --accent-700: #ff7a5e;
+    --ok: #5fce8f; --ok-bg: #17281e;
+    --bad: #ff7a5e; --bad-bg: #3a1d17;
+    --warn: #e0b25a; --warn-bg: #2c2410;
+    --neutral: #2a2725;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink);
-         background: #f6f8fb; min-height: 100vh; }
-  header { background: #fff; border-bottom: 1px solid var(--line); padding: 14px 20px;
-           display: flex; align-items: center; gap: 14px; }
-  #burger { font-size: 20px; background: none; border: 1px solid var(--line);
-            border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-  #burger:hover { background: var(--accent-soft); }
-  header h1 { margin: 0; font-size: 19px; }
-  header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
-  main { max-width: 920px; margin: 24px auto; padding: 0 16px; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 18px; }
-  .tabs > button { flex: 1; padding: 12px; font-size: 15px; border: 1px solid var(--line);
-                   background: #fff; border-radius: 10px; cursor: pointer; color: var(--muted); }
-  .tabs > button.active { background: var(--accent); color: #fff; border-color: var(--accent);
-                          font-weight: 600; }
-  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px;
-          padding: 22px; margin-bottom: 16px; }
-  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
-  select, input[type=number], input[type=text], textarea {
-    width: 100%; padding: 9px 10px; font-size: 14px; border: 1px solid var(--line);
-    border-radius: 8px; font-family: inherit; background: #fff; }
-  textarea { min-height: 84px; resize: vertical; }
-  .row { display: flex; gap: 14px; } .row > div { flex: 1; }
-  .btn { margin-top: 16px; padding: 12px 22px; font-size: 15px; font-weight: 600;
-         background: var(--accent); color: #fff; border: 0; border-radius: 9px; cursor: pointer; }
-  .btn:disabled { opacity: .55; cursor: wait; }
-  .btn.small { margin: 0; padding: 5px 10px; font-size: 12px; border-radius: 7px; }
-  .btn.ghost { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
-  .btn.ghost.bad { color: var(--bad); border-color: var(--bad); }
-  .drop { margin-top: 6px; border: 2px dashed var(--line); border-radius: 10px; padding: 24px;
-          text-align: center; color: var(--muted); cursor: pointer; transition: .15s; }
-  .drop.over, .drop:hover { border-color: var(--accent); background: var(--accent-soft); }
-  .hidden { display: none; }
-  .muted { color: var(--muted); font-size: 13px; }
-  .error { color: var(--bad); margin-top: 12px; white-space: pre-wrap; }
+  body { margin: 0; font-family: var(--font-body); color: var(--text);
+         background: var(--bg); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+  @keyframes k6-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes k6-pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+  .uc { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 
-  /* работы и страницы при загрузке */
-  .workbox { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
-             margin: 10px 0; }
-  .workbox .wb-head { display: flex; gap: 10px; align-items: center; }
-  .workbox .wb-head b { white-space: nowrap; }
+  /* ---------- header ---------- */
+  header { position: sticky; top: 0; z-index: 30; background: var(--bg);
+           border-bottom: 2px solid var(--line-strong); }
+  .head-in { max-width: 1120px; margin: 0 auto; padding: 0 20px; height: 66px;
+             display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: baseline; gap: 12px; }
+  .wordmark { font-family: var(--font-head); font-weight: 700; font-size: 23px;
+              letter-spacing: -.5px; display: flex; align-items: baseline; gap: 1px; }
+  .wordmark .sig { color: var(--accent); font-size: 26px; }
+  .slogan { letter-spacing: .16em; }
+  .head-actions { margin-left: auto; display: flex; gap: 8px; }
+  .hbtn { border: 1px solid var(--line-strong); background: var(--surface); color: var(--text);
+          padding: 8px 13px; font-family: var(--font-body); font-size: 13px; cursor: pointer;
+          display: flex; gap: 8px; align-items: center; border-radius: 3px; }
+  .hbtn:hover { border-color: var(--accent); color: var(--accent); }
+  .hbtn.icon { width: 40px; justify-content: center; padding: 8px; }
+
+  main { max-width: 1120px; margin: 28px auto; padding: 0 20px 90px; }
+
+  /* ---------- tabs ---------- */
+  .tabs { display: inline-flex; border: 1.5px solid var(--line-strong);
+          border-radius: 3px; overflow: hidden; margin-bottom: 26px; }
+  .tabs > button { border: 0; background: var(--surface); color: var(--muted);
+                   padding: 11px 22px; font-family: var(--font-body); font-size: 14.5px;
+                   cursor: pointer; border-right: 1.5px solid var(--line-strong); }
+  .tabs > button:last-child { border-right: 0; }
+  .tabs > button.active { background: var(--text); color: var(--bg); font-weight: 600; }
+
+  .page-title { font-family: var(--font-head); font-size: 32px; font-weight: 700;
+                margin: 0 0 20px; letter-spacing: -.5px; display: flex; gap: 14px;
+                align-items: baseline; flex-wrap: wrap; }
+  .page-title small { font-family: var(--font-body); font-size: 13.5px;
+                      font-weight: 400; color: var(--muted); letter-spacing: 0; }
+
+  /* ---------- generic ---------- */
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+           border: 2px solid var(--line-strong); border-radius: 4px; overflow: hidden;
+           background: var(--surface); }
+  .cell { padding: 22px; }
+  .cell + .cell { border-left: 1px solid var(--line); }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 14px 0 5px; }
+  label:first-child { margin-top: 0; }
+  select, input[type=number], input[type=text], textarea {
+    width: 100%; padding: 10px 11px; font-size: 14px; border: 1px solid var(--line-strong);
+    border-radius: 3px; font-family: inherit; background: var(--bg); color: var(--text); }
+  select:focus, input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  textarea { min-height: 82px; resize: vertical; }
+  .row { display: flex; gap: 14px; } .row > div { flex: 1; min-width: 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .error { color: var(--bad); margin-top: 12px; white-space: pre-wrap; font-size: 14px; }
+
+  .btn { margin-top: 18px; padding: 12px 22px; font-size: 15px; font-weight: 600;
+         background: var(--accent); color: #fff; border: 0; border-radius: 3px;
+         cursor: pointer; font-family: var(--font-body); }
+  .btn:hover { background: var(--accent-600); }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .btn.small { margin: 0; padding: 7px 12px; font-size: 12.5px; }
+  .btn.ghost { background: var(--surface); color: var(--text);
+               border: 1px solid var(--line-strong); }
+  .btn.ghost:hover { border-color: var(--accent); color: var(--accent); background: var(--surface); }
+  .btn.ghost.bad { color: var(--bad); border-color: var(--bad); }
+
+  /* ---------- dropzone ---------- */
+  .drop { display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+          padding: 34px 24px; cursor: pointer; transition: background .15s; height: 100%; }
+  .drop:hover, .drop.over { background: var(--accent-soft); }
+  .drop .di { display: flex; gap: 12px; align-items: center;
+              font-family: var(--font-head); font-size: 19px; font-weight: 700; }
+  .drop .di svg { stroke: var(--accent); }
+  .drop .pick { margin-top: 4px; background: var(--accent); color: #fff; border: 0;
+                padding: 11px 20px; font-size: 14.5px; font-weight: 600; border-radius: 3px;
+                display: flex; gap: 9px; align-items: center; }
+  .hidden { display: none; }
+
+  /* ---------- работы и страницы ---------- */
+  .workbox { border: 1px solid var(--line-strong); border-radius: 3px; padding: 13px 15px;
+             margin: 12px 0; background: var(--surface); }
+  .workbox .wb-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .workbox .wb-head b { white-space: nowrap; font-family: var(--font-head); }
   .workbox .wb-head input { max-width: 260px; }
-  .pages { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+  .pages { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
   .page { width: 92px; text-align: center; font-size: 11px; color: var(--muted); }
-  .page img { width: 92px; height: 118px; object-fit: cover; border: 1px solid var(--line);
-              border-radius: 6px; }
+  .page img { width: 92px; height: 118px; object-fit: cover; border: 1px solid var(--line-strong);
+              border-radius: 3px; }
   .page button { border: 0; background: none; color: var(--accent); cursor: pointer;
                  font-size: 11px; padding: 2px; }
   .page button:hover { text-decoration: underline; }
 
-  /* прогресс пакета */
-  .progress-bar { height: 8px; background: var(--line); border-radius: 6px; overflow: hidden;
-                  margin: 10px 0 16px; }
-  .progress-bar > div { height: 100%; background: var(--accent); transition: width .4s; }
+  /* ---------- очередь ---------- */
+  #job-progress { margin-top: 26px; }
+  .queue-wrap { border: 2px solid var(--line-strong); border-radius: 4px; overflow: hidden;
+                background: var(--surface); }
   table.jobs { width: 100%; border-collapse: collapse; font-size: 14px; }
-  table.jobs th { text-align: left; color: var(--muted); font-size: 12px; font-weight: 600;
-                  padding: 6px 8px; border-bottom: 1px solid var(--line); }
-  table.jobs td { padding: 8px; border-bottom: 1px solid var(--line); }
+  table.jobs th { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line);
+                  font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+                  color: var(--muted); font-weight: 600; }
+  table.jobs td { padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  table.jobs tr:last-child td { border-bottom: 0; }
   table.jobs tr.done { cursor: pointer; }
-  table.jobs tr.done:hover { background: var(--accent-soft); }
+  table.jobs tr.done:hover { background: var(--neutral); }
+  .progress-bar { height: 6px; background: var(--neutral); border-radius: 6px; overflow: hidden;
+                  margin: 12px 0 4px; }
+  .progress-bar > div { height: 100%; background: var(--accent); transition: width .4s; }
 
-  /* отчёт */
-  .task { border: 1px solid var(--line); border-left: 4px solid var(--muted);
-          border-radius: 8px; padding: 10px 14px; margin: 8px 0; font-size: 14px;
-          display: flex; gap: 12px; }
-  .task .body { flex: 1; min-width: 0; }
-  .task.correct { border-left-color: var(--ok); }
-  .task.incorrect { border-left-color: var(--bad); }
-  .task.uncertain, .task.unreadable { border-left-color: var(--warn); background: var(--warn-bg); }
-  .task .head { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .task .detail { color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
-  .task .risks { color: var(--warn); margin-top: 4px; font-size: 13px; }
-  .task .thumb img { width: 84px; height: 108px; object-fit: cover; cursor: zoom-in;
-                     border: 1px solid var(--line); border-radius: 6px; }
-  .task .tools { margin-top: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .task .tools input[type=number] { width: 64px; padding: 4px 6px; }
-  .edit-ans { border: 0; background: none; cursor: pointer; font-size: 13px; }
-  .score { font-size: 17px; font-weight: 700; margin: 10px 0 4px; display: flex;
-           gap: 8px; align-items: center; flex-wrap: wrap; }
-  .pill { display: inline-block; font-size: 12px; background: var(--accent-soft);
-          color: var(--accent); border-radius: 20px; padding: 3px 10px; }
-  .pill.mode { background: #f3e8ff; color: #7c3aed; }
-  .conf { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 20px;
-          padding: 3px 10px; }
+  /* ---------- отчёт ---------- */
+  #check-result { margin-top: 30px; }
+  .score { font-family: var(--font-head); font-size: 22px; font-weight: 700; margin: 6px 0 14px;
+           display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+           border-bottom: 2px solid var(--line-strong); padding-bottom: 14px; }
+  .pill { display: inline-block; font-size: 12px; background: var(--neutral);
+          color: var(--muted); border: 1px solid var(--line-strong); border-radius: 3px;
+          padding: 3px 9px; font-family: var(--font-body); font-weight: 500; }
+  .pill.mode { background: var(--accent-soft); color: var(--accent-700); border-color: var(--accent); }
+  .conf { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 3px;
+          padding: 3px 9px; font-family: var(--font-body); }
   .conf.high { background: var(--ok-bg); color: var(--ok); }
   .conf.mid  { background: var(--warn-bg); color: var(--warn); }
   .conf.low  { background: var(--bad-bg); color: var(--bad); }
-  .banner { border-radius: 10px; padding: 12px 16px; margin: 12px 0; font-size: 14px; }
-  .banner.mid { background: var(--warn-bg); border: 1px solid #e8d9a0; color: #7a5d00; }
-  .banner.low { background: var(--bad-bg); border: 1px solid #eec3c3; color: #8f1f1f; }
-  .banner.ok  { background: var(--ok-bg); border: 1px solid #bfe3cc; color: #14663a; }
-  .links a { display: inline-block; margin: 10px 12px 0 0; color: var(--accent); font-weight: 600; }
+  .banner { border-radius: 3px; padding: 12px 15px; margin: 14px 0; font-size: 14px;
+            border: 1px solid; }
+  .banner.mid { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+  .banner.low { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+  .banner.ok  { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
 
-  /* drawer */
-  #overlay { position: fixed; inset: 0; background: rgba(20,25,40,.35); opacity: 0;
+  .task { border: 1.5px solid var(--line-strong); border-left: 5px solid var(--muted);
+          border-radius: 3px; padding: 16px 18px; margin: 14px 0; font-size: 14px;
+          display: flex; gap: 14px; background: var(--surface); animation: k6-in .3s ease; }
+  .task .body { flex: 1; min-width: 0; }
+  .task.correct { border-left-color: var(--ok); }
+  .task.incorrect { border-left-color: var(--bad); }
+  .task.uncertain, .task.unreadable { border-left-color: var(--warn); }
+  .task .head { font-weight: 600; display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+                font-family: var(--font-head); font-size: 15.5px; }
+  .task .detail { color: var(--muted); margin-top: 7px; overflow-wrap: anywhere;
+                  font-family: var(--font-body); }
+  .task .detail .kx { color: var(--text); }
+  .task .risks { color: var(--warn); margin-top: 6px; font-size: 13px; }
+  .task .thumb img { width: 88px; height: 112px; object-fit: cover; cursor: zoom-in;
+                     border: 1px solid var(--line-strong); border-radius: 3px; }
+  .task .tools { margin-top: 12px; display: flex; gap: 7px; align-items: center; flex-wrap: wrap;
+                 border-top: 1px solid var(--line); padding-top: 12px; }
+  .task .tools input[type=number] { width: 66px; padding: 5px 7px; }
+  .edit-ans { border: 0; background: none; cursor: pointer; font-size: 13px; }
+  .step-arrow { font-weight: 700; padding: 0 3px; font-size: 17px; line-height: 1; }
+  .step-arrow.ok { color: var(--ok); }
+  .step-arrow.break { color: var(--bad); }
+  .step-err { display: inline-flex; gap: 7px; align-items: center; background: var(--bad-bg);
+              color: var(--bad); border: 1px solid var(--bad); padding: 7px 11px;
+              font-size: 13.5px; font-weight: 600; margin-top: 8px; border-radius: 3px; }
+  .links a { display: inline-block; margin: 10px 12px 0 0; color: var(--accent); font-weight: 600; }
+  a { color: var(--accent-700); } a:hover { color: var(--accent); }
+
+  /* экспорт-подвал отчёта */
+  .report-foot { margin-top: 28px; border: 2px solid var(--line-strong); border-radius: 4px;
+                 padding: 20px; background: var(--surface); display: flex; gap: 10px;
+                 flex-wrap: wrap; align-items: center; }
+  .report-foot .uc { margin-right: auto; }
+
+  /* ---------- генератор ---------- */
+  .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 3px;
+         overflow: hidden; }
+  .paper { background: #fff; color: #1a1a1a; border: 1px solid var(--line-strong);
+           padding: 26px; box-shadow: var(--shadow); border-radius: 3px; margin-top: 14px; }
+  .paper h4 { font-family: var(--font-head); font-weight: 700; font-size: 16px;
+              border-bottom: 2px solid #1a1a1a; padding-bottom: 8px; margin: 0 0 16px; }
+
+  /* ---------- drawer ---------- */
+  #overlay { position: fixed; inset: 0; background: rgba(20,18,17,.5); opacity: 0;
              pointer-events: none; transition: .2s; z-index: 40; }
   #overlay.open { opacity: 1; pointer-events: auto; }
-  #drawer { position: fixed; top: 0; left: 0; bottom: 0; width: 340px; max-width: 88vw;
-            background: #fff; border-right: 1px solid var(--line); z-index: 50;
-            transform: translateX(-100%); transition: transform .22s ease;
+  #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 380px; max-width: 90vw;
+            background: var(--bg); border-left: 2px solid var(--line-strong); z-index: 50;
+            transform: translateX(100%); transition: transform .22s ease;
             display: flex; flex-direction: column; }
   #drawer.open { transform: translateX(0); }
-  #drawer .dr-head { padding: 14px 18px; border-bottom: 1px solid var(--line);
+  #drawer .dr-head { padding: 16px 20px; border-bottom: 2px solid var(--line-strong);
                      display: flex; justify-content: space-between; align-items: center; }
-  #drawer .dr-close { border: 0; background: none; font-size: 18px; cursor: pointer;
-                      color: var(--muted); }
-  #drawer .dr-body { overflow-y: auto; padding: 14px 18px; flex: 1; }
-  #drawer h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
-               color: var(--muted); margin: 18px 0 8px; }
+  #drawer .dr-head b { font-family: var(--font-head); font-size: 19px; }
+  #drawer .dr-close { border: 1px solid var(--line-strong); background: var(--surface);
+                      width: 32px; height: 32px; font-size: 16px; cursor: pointer;
+                      color: var(--muted); border-radius: 3px; }
+  #drawer .dr-body { overflow-y: auto; padding: 16px 20px; flex: 1; }
+  #drawer h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .12em;
+               color: var(--muted); margin: 22px 0 10px; }
   #drawer h3:first-child { margin-top: 0; }
-  .setting { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0; font-size: 14px; }
-  .setting input[type=checkbox] { margin-top: 3px; }
-  .hist-item { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
-               margin: 6px 0; cursor: pointer; font-size: 13px; }
-  .hist-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .setting { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0; font-size: 14px; }
+  .setting input[type=checkbox] { margin-top: 3px; accent-color: var(--accent); }
+  .hist-item { border: 1px solid var(--line-strong); border-radius: 3px; padding: 10px 12px;
+               margin: 8px 0; cursor: pointer; font-size: 13px; background: var(--surface); }
+  .hist-item:hover { border-color: var(--accent); }
   .hist-item .top { display: flex; justify-content: space-between; gap: 6px; align-items: center; }
   .hist-item .who { font-weight: 600; overflow: hidden; text-overflow: ellipsis;
                     white-space: nowrap; }
-  .hist-item .when { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .hist-item .when { color: var(--muted); font-size: 12px; margin-top: 3px; }
   .hist-item .del { border: 0; background: none; color: var(--muted); cursor: pointer; }
   .hist-item .del:hover { color: var(--bad); }
 
-  /* лайтбокс */
-  #lightbox { position: fixed; inset: 0; background: rgba(10,12,20,.85); z-index: 60;
-              display: none; align-items: center; justify-content: center; cursor: zoom-out; }
+  /* ---------- лайтбокс ---------- */
+  #lightbox { position: fixed; inset: 0; background: rgba(15,13,12,.86); z-index: 60;
+              display: none; align-items: center; justify-content: center; cursor: zoom-out;
+              animation: k6-in .2s ease; }
   #lightbox.open { display: flex; }
-  #lightbox img { max-width: 92vw; max-height: 92vh; border-radius: 8px; }
+  #lightbox img { max-width: 92vw; max-height: 92vh; border-radius: 4px; display: block; }
+  #lightbox-box { position: absolute; display: none; border: 3px solid var(--accent);
+                  border-radius: 3px; box-shadow: 0 0 0 2000px rgba(15,13,12,.45);
+                  pointer-events: none; }
+
+  @media (max-width: 640px) {
+    .slogan { display: none; }
+    .page-title { font-size: 26px; }
+  }
 </style>
 </head>
 <body>
 
 <div id="overlay" onclick="toggleDrawer(false)"></div>
-<div id="lightbox" onclick="this.classList.remove('open')"><img id="lightbox-img" alt=""></div>
+<div id="lightbox" onclick="this.classList.remove('open')">
+  <div style="position:relative; display:inline-block">
+    <img id="lightbox-img" alt="">
+    <div id="lightbox-box"></div>
+  </div>
+</div>
 
 <aside id="drawer">
   <div class="dr-head"><b>Меню</b>
@@ -170,80 +285,113 @@ window.MathJax = {tex: {inlineMath: [['\\(', '\\)']]}, options: {enableMenu: fal
     <h3>Проверенные работы</h3>
     <label>Фильтр по группе</label>
     <select id="hist-group" onchange="loadHistory()"><option value="">все группы</option></select>
-    <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap">
+    <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap">
       <button class="btn small ghost" onclick="exportCsv()">⬇ Ведомость (CSV)</button>
       <button class="btn small ghost" onclick="exportPdf()">⬇ Отчёт по классу (PDF)</button>
     </div>
-    <div id="hist-list" class="muted">пока нет проверенных работ</div>
+    <div id="hist-list" class="muted" style="margin-top:12px">пока нет проверенных работ</div>
   </div>
 </aside>
 
 <header>
-  <button id="burger" onclick="toggleDrawer(true)" title="Меню">☰</button>
-  <div>
-    <h1>🎓 Диллематор</h1>
-    <p>Установи порядок! · Проверка рукописных работ и генерация контрольных · РУДН × Школа 21</p>
+  <div class="head-in">
+    <div class="brand">
+      <div class="wordmark"><span class="sig">∑</span><span>ДИЛЕММАТОР</span></div>
+      <div class="uc slogan">Установи порядок!</div>
+    </div>
+    <div class="head-actions">
+      <button class="hbtn" onclick="toggleDrawer(true)" title="История и настройки">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>
+        История
+      </button>
+      <button class="hbtn icon" id="theme-btn" onclick="toggleTheme()" title="Тема">🌙</button>
+    </div>
   </div>
 </header>
+
 <main>
   <div class="tabs">
-    <button id="tab-check" class="active" onclick="showTab('check')">📷 Проверить работы</button>
-    <button id="tab-gen" onclick="showTab('gen')">📝 Создать контрольную</button>
+    <button id="tab-check" class="active" onclick="showTab('check')">Проверка работ</button>
+    <button id="tab-gen" onclick="showTab('gen')">Генератор контрольных</button>
   </div>
 
   <!-- ============================ проверка ============================ -->
-  <section id="pane-check" class="card">
-    <div class="drop" id="drop" onclick="document.getElementById('photo').click()">
-      Перетащите фото работ — можно несколько страниц и несколько работ сразу
+  <section id="pane-check">
+    <h1 class="page-title">Проверка работ <small>Фото → результат за ≤ 3 минуты</small></h1>
+
+    <div class="grid2">
+      <div class="cell drop" id="drop" onclick="document.getElementById('photo').click()">
+        <div class="di">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Перетащите фото работ сюда
+        </div>
+        <div class="muted" style="max-width:420px">Несколько фото сразу, многостраничные
+          работы — сгруппируйте страницы по ученикам ниже. Можно снимать с телефона.</div>
+        <button class="pick" type="button" onclick="event.stopPropagation(); document.getElementById('photo').click()">Выбрать фото</button>
+        <div class="uc">JPG · PNG · до 20 фото за раз</div>
+      </div>
+      <div class="cell">
+        <label>Группа (класс)</label>
+        <input type="text" id="check-group" placeholder="11-А">
+        <label>Ключ ответов — по строке на задание.
+          <b>Необязательно</b>: оставьте пустым, система сама определит задачи</label>
+        <textarea id="key-text" placeholder="1) \frac{x^3}{3} + C&#10;2) 42&#10;(или пусто — проверка без ключа)"></textarea>
+        <div class="row">
+          <div><label>ID сгенерированной КР</label>
+            <input type="text" id="key-id" placeholder="например, 1f3a9c2b"></div>
+          <div><label>Вариант</label>
+            <input type="number" id="key-variant" value="1" min="1"></div>
+        </div>
+        <div class="muted" id="mode-hint" style="margin-top:12px"></div>
+      </div>
     </div>
+
     <input type="file" id="photo" accept="image/*" multiple class="hidden">
     <div id="works-list"></div>
 
-    <div class="row">
-      <div><label>Группа (класс)</label>
-        <input type="text" id="check-group" placeholder="11-А"></div>
-      <div><label>&nbsp;</label>
-        <div class="muted" style="padding-top:9px" id="mode-hint"></div></div>
-    </div>
-
-    <label>Ключ ответов — по строке на задание. <b>Необязательно:</b> оставьте пустым —
-      система сама определит задачи и проверит решения</label>
-    <textarea id="key-text" placeholder="1) \frac{x^3}{3} + C&#10;2) 42&#10;(или пусто — проверка без ключа)"></textarea>
-    <div class="row">
-      <div><label>…или ID сгенерированной контрольной</label>
-        <input type="text" id="key-id" placeholder="например, 1f3a9c2b"></div>
-      <div><label>Вариант</label>
-        <input type="number" id="key-variant" value="1" min="1"></div>
-    </div>
     <button class="btn" id="check-btn" onclick="submitJob()">Проверить</button>
     <div id="check-error" class="error"></div>
 
     <div id="job-progress" class="hidden">
-      <div class="score" id="job-title"></div>
+      <div class="score" id="job-title" style="border:0; padding:0; margin:26px 0 0"></div>
       <div class="progress-bar"><div id="job-bar" style="width:0%"></div></div>
-      <table class="jobs"><thead><tr>
-        <th>Ученик</th><th>Статус</th><th>Балл</th><th>Уверенность</th>
-      </tr></thead><tbody id="job-rows"></tbody></table>
+      <div class="queue-wrap">
+        <table class="jobs"><thead><tr>
+          <th>Ученик</th><th>Статус</th><th>Балл</th><th>Уверенность</th>
+        </tr></thead><tbody id="job-rows"></tbody></table>
+      </div>
     </div>
 
     <div id="check-result"></div>
   </section>
 
   <!-- ============================ генерация =========================== -->
-  <section id="pane-gen" class="card hidden">
-    <div class="row">
-      <div><label>Тема</label><select id="g-topic"></select></div>
-      <div><label>Сложность</label><select id="g-diff"></select></div>
+  <section id="pane-gen" class="hidden">
+    <h1 class="page-title">Генератор контрольных <small>Уникальные варианты + лист ответов за минуту</small></h1>
+
+    <div class="grid2">
+      <div class="cell">
+        <label>Тема</label><select id="g-topic"></select>
+        <label>Сложность</label><select id="g-diff"></select>
+        <div class="row">
+          <div><label>Вариантов</label><input type="number" id="g-variants" value="4" min="1" max="30"></div>
+          <div><label>Заданий в варианте</label><input type="number" id="g-problems" value="5" min="1" max="10"></div>
+        </div>
+        <label>Название (шапка PDF)</label>
+        <input type="text" id="g-title" value="Контрольная работа">
+        <button class="btn" id="gen-btn" onclick="runGenerate()">Сгенерировать PDF</button>
+        <div id="gen-error" class="error"></div>
+      </div>
+      <div class="cell">
+        <div class="uc">Результат</div>
+        <div id="gen-result">
+          <div class="muted" style="border:1px dashed var(--line-strong); border-radius:3px;
+               padding:40px 20px; text-align:center; margin-top:14px">
+            Выберите тему и нажмите «Сгенерировать» — здесь появятся ссылки на PDF
+            с заданиями и листом ответов.</div>
+        </div>
+      </div>
     </div>
-    <div class="row">
-      <div><label>Вариантов</label><input type="number" id="g-variants" value="4" min="1" max="30"></div>
-      <div><label>Заданий в варианте</label><input type="number" id="g-problems" value="5" min="1" max="10"></div>
-    </div>
-    <label>Название (шапка PDF)</label>
-    <input type="text" id="g-title" value="Контрольная работа">
-    <button class="btn" id="gen-btn" onclick="runGenerate()">Сгенерировать PDF</button>
-    <div id="gen-error" class="error"></div>
-    <div id="gen-result"></div>
   </section>
 </main>
 
@@ -260,9 +408,18 @@ function showTab(name) {
   }
 }
 
+// ============================ тема ============================
+function toggleTheme() {
+  const dark = document.documentElement.dataset.theme !== 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : '';
+  $('theme-btn').textContent = dark ? '☀️' : '🌙';
+  try { localStorage.setItem('k6-theme', dark ? 'dark' : 'light'); } catch (e) {}
+}
+
 // ============================ настройки ============================
 const settings = JSON.parse(localStorage.getItem('k6-settings') || '{}');
 addEventListener('DOMContentLoaded', () => {
+  if (document.documentElement.dataset.theme === 'dark') $('theme-btn').textContent = '☀️';
   $('set-double').checked = !!settings.double;
   $('set-photos').checked = settings.photos !== false;
   $('set-group').value = settings.group || '';
@@ -283,7 +440,7 @@ addEventListener('DOMContentLoaded', () => {
 function updateModeHint() {
   const keyless = !$('key-text').value.trim() && !$('key-id').value.trim();
   $('mode-hint').innerHTML = keyless
-    ? '🤖 Режим <b>без ключа</b>: система сама определит задачи и вычислит эталоны'
+    ? '🤖 Режим <b>без ключа</b>: Дилемматор сам определит задачи и вычислит эталоны (SymPy)'
     : '🔑 Проверка по ключу преподавателя';
 }
 
@@ -343,6 +500,7 @@ async function openWork(id) {
   showTab('check');
   $('job-progress').classList.add('hidden');
   renderReport(w.report, w);
+  $('check-result').scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
 // ============================ загрузка страниц ============================
@@ -365,18 +523,15 @@ function addFiles(files) {
 }
 function worksCount() { return workOf.length ? Math.max(...workOf) + 1 : 0; }
 function normalizeWorks() {
-  // перенумеровываем работы подряд: 0..N без дыр
   const order = [...new Set(workOf)];
   const map = new Map(order.map((w, i) => [w, i]));
   workOf = workOf.map(w => map.get(w));
-  const st = [];
-  workOf.forEach((w, i) => { if (st[w] === undefined) st[w] = students[w] ?? ''; });
-  students = order.map((w, i) => students[w] ?? '');
+  students = order.map((w) => students[w] ?? '');
 }
-function mergeUp(i) {   // присоединить страницу i к предыдущей работе
+function mergeUp(i) {
   if (workOf[i] > 0) { workOf[i] = workOf[i] - 1; normalizeWorks(); renderWorks(); }
 }
-function splitOff(i) {  // отделить страницу i в новую работу
+function splitOff(i) {
   workOf[i] = Math.max(...workOf) + 1; normalizeWorks(); renderWorks();
 }
 function removePage(i) {
@@ -488,12 +643,45 @@ const KEY_SOURCE = {manual: '🔑 ключ преподавателя', sympy: '
                     model: '🤖 решение модели', none: ''};
 let currentWork = null;
 
+function stepsChain(r) {
+  const tr = (r.steps_analysis && r.steps_analysis.transitions) || [];
+  const parts = [];
+  r.steps.forEach((s, i) => {
+    parts.push('<span class="kx">' + tex(esc(s)) + '</span>');
+    if (i < r.steps.length - 1) {
+      const ok = tr[i];
+      if (ok === true)
+        parts.push('<span class="step-arrow ok" title="переход подтверждён вычислением">→</span>');
+      else if (ok === false)
+        parts.push('<span class="step-arrow break" title="переход НЕ подтверждается — вероятная ошибка здесь">↛</span>');
+      else
+        parts.push('<span class="step-arrow" title="переход не удалось проверить">→</span>');
+    }
+  });
+  return parts.join(' ');
+}
+
+function openLightbox(src, box) {
+  $('lightbox-img').src = src;
+  const b = $('lightbox-box');
+  if (box && box.length === 4) {
+    b.style.left = (box[0] / 10) + '%';
+    b.style.top = (box[1] / 10) + '%';
+    b.style.width = ((box[2] - box[0]) / 10) + '%';
+    b.style.height = ((box[3] - box[1]) / 10) + '%';
+    b.style.display = 'block';
+  } else {
+    b.style.display = 'none';
+  }
+  $('lightbox').classList.add('open');
+}
+
 function renderReport(d, work) {
   currentWork = work;
   let html = '';
   if (work && work.student !== undefined) {
     const when = new Date(work.created).toLocaleString('ru-RU');
-    html += `<div class="muted" style="margin-top:14px">${esc(work.student || 'без имени')}` +
+    html += `<div class="muted">${esc(work.student || 'без имени')}` +
             `${work.grp ? ' · ' + esc(work.grp) : ''} · ${when}` +
             `${work.reviewed ? ' · ✎ проверено вручную' : ''}</div>`;
   }
@@ -519,6 +707,14 @@ function renderReport(d, work) {
 
   const photos = (work && work.photos) || [];
   for (const r of d.results) html += taskCard(r, photos);
+
+  html += `<div class="report-foot">
+    <span class="uc">Экспорт</span>
+    <button class="btn small ghost" onclick="exportCsv()">📄 CSV-ведомость</button>
+    <button class="btn small ghost" onclick="exportPdf()">📄 Сводный PDF по классу</button>
+    ${work && work.id ? `<a class="btn small ghost" href="/api/works/${work.id}/student.pdf"
+      download style="text-decoration:none">📄 Отчёт для студента</a>` : ''}</div>`;
+
   $('check-result').innerHTML = html;
   if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([$('check-result')]);
 }
@@ -532,15 +728,20 @@ function taskCard(r, photos) {
       ${r.manual ? '<span class="pill">✎ вручную</span>' : ''}
       ${KEY_SOURCE[r.key_source] ? `<span class="muted">${KEY_SOURCE[r.key_source]}</span>` : ''}</div>`;
   if (r.student_answer) {
-    html += `<div class="detail">распознано: ${tex(esc(r.student_answer))}
+    html += `<div class="detail">распознано: <span class="kx">${tex(esc(r.student_answer))}</span>
       ${wid ? `<button class="edit-ans" title="исправить распознанный ответ"
         onclick="editAnswer(${r.num})">✏️</button>` : ''}
       ${r.original_answer ? `<span class="muted">(было: ${esc(r.original_answer)})</span>` : ''}</div>`;
   }
   if (r.verdict === 'incorrect' && r.key_answer)
-    html += `<div class="detail">правильный ответ: ${tex(esc(r.key_answer))}</div>`;
-  if (r.steps && r.steps.length)
-    html += `<div class="detail">ход решения: ${r.steps.map(s => tex(esc(s))).join(' → ')}</div>`;
+    html += `<div class="detail">правильный ответ: <span class="kx">${tex(esc(r.key_answer))}</span></div>`;
+  if (r.steps && r.steps.length) {
+    html += `<div class="detail">ход решения: ${stepsChain(r)}</div>`;
+    const ea = r.steps_analysis && r.steps_analysis.error_at;
+    if (r.verdict === 'incorrect' && ea !== null && ea !== undefined)
+      html += `<div class="step-err">⚠ ошибка появляется на шаге ${ea + 2} — ` +
+              `переход не подтверждается вычислением</div>`;
+  }
   if (r.confidence < 70 && r.risk_reasons && r.risk_reasons.length)
     html += `<div class="risks">⚠ ${r.risk_reasons.map(esc).join('; ')}</div>`;
   if (r.comment) html += `<div class="detail">💬 ${esc(r.comment)}</div>`;
@@ -555,9 +756,13 @@ function taskCard(r, photos) {
   }
   html += `</div>`;
   if (wid && photos.length) {
-    html += `<div class="thumb"><img src="/api/works/${wid}/photos/${photos[0]}"
-      onclick="$('lightbox-img').src = this.src; $('lightbox').classList.add('open')"
-      onerror="this.parentElement.style.display='none'" alt="фото"></div>`;
+    const photo = photos[Math.min((r.page || 1) - 1, photos.length - 1)];
+    const boxArg = r.error_box ? JSON.stringify(r.error_box) : 'null';
+    const badge = r.error_box
+      ? `<div class="muted" style="font-size:10px; text-align:center">📍 ошибка отмечена</div>` : '';
+    html += `<div class="thumb"><img src="/api/works/${wid}/photos/${photo}"
+      onclick='openLightbox(this.src, ${boxArg})'
+      onerror="this.parentElement.style.display='none'" alt="фото">${badge}</div>`;
   }
   return html + `</div>`;
 }
@@ -570,7 +775,7 @@ async function patchTask(num, body) {
       body: JSON.stringify(body)});
     const data = await r.json();
     if (!r.ok) throw new Error(data.detail || r.statusText);
-    openWork(currentWork.id);   // перерисовать отчёт с пересчитанным итогом
+    openWork(currentWork.id);
   } catch (e) { alert('Не удалось сохранить правку: ' + e.message); }
 }
 function editAnswer(num) {
@@ -604,8 +809,8 @@ async function runGenerate() {
         <a href="${data.variants_pdf}" download>⬇️ Варианты (PDF)</a>
         <a href="${data.answers_pdf}" download>⬇️ Ответы для преподавателя (PDF)</a>
       </div>
-      <div class="muted" style="margin-top:8px">ID контрольной: <b>${data.key_id}</b> —
-        укажите его на вкладке «Проверить работы», чтобы сверять по этой КР без ручного ключа.</div>`;
+      <div class="muted" style="margin-top:10px">ID контрольной: <b>${data.key_id}</b> —
+        укажите его на вкладке «Проверка работ», чтобы сверять по этой КР без ручного ключа.</div>`;
   } catch (e) {
     $('gen-error').textContent = 'Ошибка: ' + e.message;
   } finally {

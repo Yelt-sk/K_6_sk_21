@@ -72,6 +72,9 @@ def _report_payload(work_id: str, mode: str, backend: str, report) -> dict:
                 "confidence": r.confidence,
                 "risk_reasons": r.risk_reasons,
                 "steps": r.steps,
+                "steps_analysis": getattr(r, "steps_analysis", None),
+                "error_box": getattr(r, "error_box", None),
+                "page": getattr(r, "page", 1),
                 "manual": False,
             }
             for r in report.results
@@ -102,10 +105,16 @@ def _process_work_sync(images: list[bytes], answer_key: dict | None,
         mode = "key"
         report = grade_work(tasks, answer_key, photo_quality=quality,
                             second_pass=second)
-    # шаги храним в результатах для UI
-    steps_by_num = {t["num"]: t.get("steps_latex", []) for t in tasks}
+    # шаги, разбор ошибок и локализация — в результаты для UI
+    from core.grading.steps import analyze_steps
+
+    rec_by_num = {t["num"]: t for t in tasks}
     for r in report.results:
-        r.steps = steps_by_num.get(r.num, [])
+        rec = rec_by_num.get(r.num, {})
+        r.steps = rec.get("steps_latex", [])
+        r.steps_analysis = analyze_steps(r.steps)
+        r.error_box = rec.get("error_box")
+        r.page = rec.get("page", 1)
     return mode, backend, report
 
 

@@ -51,6 +51,21 @@ def _clean_latex(s) -> str:
     return str(s or "").strip().strip("$").strip()
 
 
+def _valid_box(raw) -> list[int] | None:
+    """[x1,y1,x2,y2] в 0-1000 или None, если модель вернула ерунду."""
+    if not isinstance(raw, (list, tuple)) or len(raw) != 4:
+        return None
+    try:
+        x1, y1, x2, y2 = (int(float(v)) for v in raw)
+    except (TypeError, ValueError):
+        return None
+    if not (0 <= x1 < x2 <= 1000 and 0 <= y1 < y2 <= 1000):
+        return None
+    if (x2 - x1) * (y2 - y1) > 900 * 900:  # «вся страница» — не локализация
+        return None
+    return [x1, y1, x2, y2]
+
+
 def _normalize_tasks(payload: dict) -> list[dict]:
     tasks = payload.get("tasks")
     if not isinstance(tasks, list) or not tasks:
@@ -62,8 +77,13 @@ def _normalize_tasks(payload: dict) -> list[dict]:
         except (TypeError, ValueError):
             conf = 1.0
         op = str(t.get("operation", "other") or "other").strip().lower()
+        try:
+            page = max(1, int(t.get("page", 1)))
+        except (TypeError, ValueError):
+            page = 1
         out.append({
             "num": int(t.get("num", i)),
+            "page": page,
             "problem_latex": _clean_latex(t.get("problem_latex")),
             "operation": op if op in _OPERATIONS else "other",
             "answer_latex": _clean_latex(t.get("answer_latex")),
@@ -71,6 +91,7 @@ def _normalize_tasks(payload: dict) -> list[dict]:
             "steps_latex": [_clean_latex(s) for s in t.get("steps_latex", []) if s],
             "illegible": bool(t.get("illegible", False)),
             "confidence": max(0.0, min(1.0, conf)),
+            "error_box": _valid_box(t.get("error_box")),
             "comment": str(t.get("comment", "") or ""),
         })
     return out
@@ -203,7 +224,13 @@ def recognize_work(images: bytes | list[bytes],
             # Переопределение: RECOGNIZE_PER_PAGE=1 (всем) или =0 (никому).
             per_page = (per_page_env == "1") or (per_page_env != "0" and fn is _ollama)
             if per_page and len(images_b64) > 1:
-                tasks = _merge_pages([fn([b64], mime) for b64 in images_b64])
+                page_results = []
+                for page_i, b64 in enumerate(images_b64, 1):
+                    page_tasks = fn([b64], mime)
+                    for t in page_tasks:  # модель видела одну страницу
+                        t["page"] = page_i
+                    page_results.append(page_tasks)
+                tasks = _merge_pages(page_results)
             else:
                 tasks = fn(images_b64, mime)
             log.info("Распознано бэкендом: %s (%d стр., %d заданий)",

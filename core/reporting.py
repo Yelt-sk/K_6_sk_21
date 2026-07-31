@@ -82,6 +82,13 @@ def render_student_pdf(work: dict, out_path: str | Path) -> Path:
                              color="#555555")
                     fig.text(0.28, y, _math(r["key_answer"]), fontsize=11)
                     y -= 0.032
+                sa = r.get("steps_analysis") or {}
+                if r.get("verdict") == "incorrect" and sa.get("error_at") is not None:
+                    fig.text(0.105, y,
+                             f"Ошибка появляется на шаге {sa['error_at'] + 2} "
+                             "решения — проверь этот переход.",
+                             fontsize=10, color="#c92f2f")
+                    y -= 0.032
                 if r.get("comment"):
                     fig.text(0.105, y, f"Комментарий: {r['comment'][:110]}",
                              fontsize=10, color="#555555")
